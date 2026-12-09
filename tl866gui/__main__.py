@@ -1,0 +1,35 @@
+"""Start the app:  python -m tl866gui"""
+import sys
+
+from PySide6.QtCore import QCoreApplication, Qt
+from PySide6.QtWidgets import QApplication, QMessageBox, QSplashScreen
+
+from . import __version__
+from .db import Database, find_share_dir
+
+
+def main():
+    QCoreApplication.setOrganizationName("tl866-gui")
+    QCoreApplication.setApplicationName("tl866-gui")
+    app = QApplication(sys.argv)
+    app.setApplicationVersion(__version__)
+    import os
+    from PySide6.QtGui import QIcon
+    in_flatpak = os.path.exists("/.flatpak-info")
+    app.setDesktopFileName("io.github.hobbywerks.tl866-gui" if in_flatpak else "tl866-gui")
+    app.setApplicationDisplayName("TL866 Programmer")
+    app.setWindowIcon(QIcon(os.path.join(os.path.dirname(__file__), "icon.svg")))
+    share = find_share_dir()
+    if not share:
+        QMessageBox.critical(None, "tl866-gui", "minipro's chip list (infoic.xml) wasn't found.\n\n"
+                             "Install minipro first (bash ~/tl866-gui/install.sh).")
+        return 1
+    db = Database(share)
+    from .mainwindow import MainWindow
+    w = MainWindow(db)
+    w.show()
+    return app.exec()
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,15 @@
+# build output
+dist/
+probe/
+.venv/
+__pycache__/
+flatpak/build-dir/
+flatpak/repo/
+flatpak/.flatpak-builder/
+flatpak/*.flatpak
+
+# local test files from bring-up on the development machine
+Claude outputs/
+infoic_osc.xml
+chips*.sh
+probe.sh

@@ -1,0 +1,73 @@
+# Flatpak manifest for tl866-gui (working name).
+# Build with:  bash ~/tl866-gui/flatpak/build-flatpak.sh
+id: io.github.hobbywerks.tl866-gui
+runtime: org.kde.Platform
+runtime-version: '6.10'
+sdk: org.kde.Sdk
+command: tl866-gui
+finish-args:
+  - --share=ipc
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --device=all            # USB access to the TL866
+  - --filesystem=/run/udev:ro   # lets libusb find the TL866 inside the sandbox
+  - --filesystem=home       # open/save .bin/.hex files, drag and drop
+  - --talk-name=org.freedesktop.Flatpak   # "Install the USB rule" button: runs pkexec on the host
+cleanup:
+  - /include
+  - /lib/pkgconfig
+  - '*.a'
+
+modules:
+  # The open-source command-line programmer, with its chip lists.
+  - name: minipro
+    buildsystem: simple
+    build-commands:
+      - make -j"$FLATPAK_BUILDER_N_JOBS" PREFIX=/app SHARE_INSTDIR=/app/share/minipro
+      - install -Dm755 minipro /app/bin/minipro
+      - install -Dm644 infoic.xml /app/share/minipro/infoic.xml
+      - install -Dm644 logicic.xml /app/share/minipro/logicic.xml
+      - install -Dm644 man/minipro.1 /app/share/man/man1/minipro.1
+      - install -Dm644 -t /app/share/tl866gui/udev udev/60-minipro.rules udev/61-minipro-plugdev.rules udev/61-minipro-uaccess.rules
+    sources:
+      - type: git
+        url: https://gitlab.com/DavidGriffith/minipro.git
+        tag: 0.7.4
+        disable-shallow-clone: true
+
+  # Qt for Python (only the core modules the app uses).
+  - name: pyside6
+    buildsystem: simple
+    build-options:
+      build-args:
+        - --share=network     # pip downloads the wheel; fine for a local build
+    build-commands:
+      - pip3 install --no-cache-dir --prefix=/app PySide6_Essentials==6.12.1
+
+  # The app itself, from the tl866-gui folder.
+  - name: tl866gui
+    buildsystem: simple
+    build-commands:
+      - mkdir -p /app/lib/tl866gui
+      - cp -r tl866gui /app/lib/tl866gui/
+      - install -Dm644 README.md /app/share/doc/tl866gui/README.md
+      - install -Dm644 LICENSE /app/share/licenses/io.github.hobbywerks.tl866-gui/LICENSE
+      - if [ -d logos ]; then mkdir -p /app/share/tl866gui/logos && cp -r logos/. /app/share/tl866gui/logos/; fi
+      - install -Dm755 flatpak/tl866-gui.sh /app/bin/tl866-gui
+      - install -Dm644 flatpak/io.github.hobbywerks.tl866-gui.desktop /app/share/applications/io.github.hobbywerks.tl866-gui.desktop
+      - install -Dm644 flatpak/io.github.hobbywerks.tl866-gui.svg /app/share/icons/hicolor/scalable/apps/io.github.hobbywerks.tl866-gui.svg
+    sources:
+      - type: dir
+        path: ..
+        skip:
+          - .venv
+          - probe
+          - .flatpak-builder
+          - flatpak/build-dir
+          - flatpak/repo
+          - flatpak/.flatpak-builder
+          - flatpak/tl866-gui.flatpak
+          - dist
+          - docs
+          - infoic_osc.xml
+          - Claude outputs

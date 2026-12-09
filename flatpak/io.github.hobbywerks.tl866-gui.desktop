@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=TL866 Programmer
+Comment=Read, program, verify and test chips with the TL866 (minipro)
+Exec=tl866-gui
+Icon=io.github.hobbywerks.tl866-gui
+Terminal=false
+Categories=Development;Electronics;
+Keywords=EPROM;PIC;AVR;programmer;minipro;TL866;

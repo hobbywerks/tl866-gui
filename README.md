@@ -1,0 +1,162 @@
+# TL866 Programmer (tl866-gui)
+
+A Linux program for the TL866 family of chip programmers, built on the open-source
+[minipro](https://gitlab.com/DavidGriffith/minipro) command-line tool. It reads, programs,
+verifies and tests EPROMs, EEPROMs, flash, microcontrollers, GALs, logic ICs and static RAM.
+
+GPL-3.0-or-later. It never connects to the internet and never updates itself. The chip list
+is minipro's own (`infoic.xml` and `logicic.xml`).
+
+## Install (Flatpak)
+
+1. Download `tl866-gui-<version>-x86_64.flatpak` from the
+   [Releases page](https://github.com/hobbywerks/tl866-gui/releases).
+2. Double-click it to open it in your software centre (Discover, Bazaar, GNOME Software), or run:
+   ```
+   flatpak install --user tl866-gui-<version>-x86_64.flatpak
+   ```
+   The first install also downloads the KDE runtime from Flathub (about 400 MB, once).
+3. Start **TL866 Programmer** from the menu and plug in the programmer. The first time, the app
+   offers to install a USB rule so it can open the programmer. Click **Install the USB rule**
+   and enter your password.
+
+Works on any x86_64 Linux with Flatpak (Bazzite, Mint, Fedora, Ubuntu, …). Everything it needs,
+including minipro, is inside the Flatpak. Remove it with `flatpak uninstall io.github.hobbywerks.tl866-gui`.
+
+## Getting started
+
+1. **Select the chip first** (Ctrl+D or the *Search and select device* button), *then* put it in
+   the socket. The banner says where it goes, and the socket drawing shows it: pin 1 toward the
+   lever. Switching to another chip asks you to empty the socket first.
+2. **Read** (F5) copies the chip into the buffer. **Program** writes the buffer to the chip.
+3. Open and save files with the **Open** and **Save** buttons, or drag a file onto the window.
+
+## Choosing a chip
+
+The picker has the search box and chip *Type* on the left, the manufacturers in the middle and
+that manufacturer's chips on the right, with the manufacturer's logo and full name above.
+Typing filters at once. Exact and prefix matches come first, then "Similar" ones, so 74LS151,
+SN74151 and 74HC151 all find the 74151. *★ Recently used* at the top of the manufacturer list
+holds your last chips. Parts the TL866 can't handle (CPUs, UARTs, DRAM, analog chips) get a
+plain message saying so.
+
+*Select IC › Detect 25-series SPI flash* reads an SPI flash chip's ID (8- or 16-pin) and selects
+it for you.
+
+## Reading, verifying and blank checking
+
+* **Read** reads every area of the chip (code, data/EEPROM, config) in one go. With **Read twice
+  and compare** ticked (the default), the chip is read twice. If the reads differ, the buffer
+  is left alone and you're told to clean the pins and socket.
+* **Check chip ID** compares the chip's ID with the selected device. A mismatch shows the
+  expected and actual IDs with manufacturer names. A difference of one bit is pointed out as a
+  contact problem, usually dirty pins.
+* **Verify** compares the chip with the buffer and shows the first difference (address,
+  expected and actual), and jumps there in the hex view.
+* **Blank check** reports which area isn't blank and where.
+
+## Programming and erasing
+
+* **Program** and **Erase** always ask first, naming the chip, the areas to write (tick boxes)
+  and what will be lost. Settings that can lock a chip for good, such as RSTDISBL, DWEN, SPIEN
+  off, lock bits, PIC code protection and LVP, need an extra "I understand" tick.
+* **Options** in the Program dialog are remembered per chip: blank check first (on by default for
+  EPROMs), erase first, verify after, write-protect off before and on after (28C and 25-series
+  parts), and the GAL security fuse.
+* **Voltages** for EPROMs and GALs: VPP, VDD (write), VCC (verify) and pulse width. They start at
+  minipro's values for the chip, except that 16-bit EPROMs (27C1024, 27C2048, 27C4096, and 27C160
+  or 27C322 on an adapter) start at 12.5 V VPP. The values you pick are remembered for each chip.
+* Each area is written and verified in its own step, with times in the log. **Cancel** stops
+  between steps and never cuts a write off half-way.
+* UV EPROMs can't be erased electrically. Use a UV eraser, then **Blank check**.
+
+### PIC oscillator calibration (OSCCAL) and BG bits
+
+PICs such as the 12F629/675 keep a factory calibration value in their last code word and in the
+BG bits of the config word. The app reads and shows OSCCAL with every read (marked in orange in
+the hex view). Before any program or erase, it saves OSCCAL and BG. Afterwards it reads them
+again, and if either changed it offers to write the saved values back. If a chip's OSCCAL is
+already blank you can type in its value. Every value read is logged (see *Files the app keeps*).
+
+## Config, fuses and lock bits
+
+The **Config** tab shows the chip's configuration in plain language for the PIC12F629/675 and the
+ATmega48/88/168/328 family: oscillator, clock source, CKDIV8, brown-out level, boot size, EESAVE,
+reset/debug/SPI settings and lock level. Settings that can lock you out are shown in red. Raw hex
+values are underneath for every chip. A changed config is written only when you tick it in the
+Program dialog. PICs tick it by default because erasing wipes the config word.
+
+The AVR factory RC calibration byte is read with the chip and shown here too.
+
+GALs use the **Fuses** tab: the fuse map is shown as JEDEC text with its checksum.
+
+## The buffer and files
+
+* The hex view zooms with Ctrl+mouse wheel. PICs are shown as 14-bit words, and 16-bit EPROMs
+  (27C1024, 27C2048, 27C4096, …) as 16-bit words with word addresses. The ASCII column shows any
+  text, with readable runs in bold.
+* **Find** (Ctrl+F; text or hex bytes), **Find next** (F3), **Goto** (Ctrl+G), **Fill block**,
+  **Define block** (Ctrl+B), **Copy/Paste** hex (Ctrl+C / Ctrl+V) and **Block save as text**.
+* **File formats:** binary (`.bin`), Intel HEX and Motorola S-record (S19/S28/S37). GALs use
+  JEDEC (`.jed`). A load summary says what went where and warns about data outside the chip.
+* **16-bit EPROMs:** when you open or save a HEX or S-record file, you're asked whether its
+  addresses count bytes (most tools) or 16-bit words, and whether to swap the bytes in each word.
+  The app suggests the likely answer from the file's highest address.
+* **Open part of a file / Save into part of a file** load a slice of a large image, or write the
+  buffer back into one: file offset, length, buffer address and byte swap. For 27C160 and 27C322
+  adapters on a 27C4096 footprint, pick the chunk number, and the dialog shows which extra
+  address lines (A18, A19, A20, …) the adapter's jumpers need for that chunk.
+* **Projects** (`.tl866`) store the chip, the buffer, config, fuse map and program options in one
+  file.
+
+## Testing chips and the programmer
+
+* **Test (logic)** (F7) runs the logic-IC test and shows a pass/fail grid. Failing pins are shown
+  in red and marked on the socket drawing.
+* **RAM test** works for static RAM: 6116/2016, 6264/5564, 62128, 62256/61256/43256, 628128 and
+  628512. Select the RAM and press **Test**. It checks every address and data line at 5 V logic
+  levels (never the programming voltage) and names a bad line, e.g. "A7 (chip pin 1) looks stuck
+  or not connected", marking it on the socket drawing. DRAM can't be tested.
+* **Tools › Hardware self-test** checks the programmer's own pin drivers with the socket empty and
+  shows all 40 pins. Dirt in the socket shows up as shorted pins.
+
+## Troubleshooting
+
+* **"No programmer found":** unplug the programmer, wait 5 seconds and plug it back in, then use
+  *Tools › Check programmer*. Make sure no other programming software is running, because only
+  one program can use the programmer at a time.
+* **"Found but not allowed":** the USB rule is missing. *Tools › USB access setup* installs it
+  (it asks for your password) or shows the commands to run yourself.
+* **Overcurrent:** the programmer cut the power. Check that the chip is the right way round, at
+  the lever end, and that the right device is selected.
+* **Reads that differ, or ID bits that come and go:** clean the chip's pins (a pencil eraser
+  works) and the socket.
+* **Verify fails at the same address after programming an EPROM:** it probably wasn't fully
+  erased. Erase it again for longer.
+
+## Files the app keeps
+
+In `~/.local/share/tl866-gui/`:
+
+* `history.log`: every program and erase, with the result.
+* `osccal_log.csv`: every PIC OSCCAL and BG value read.
+* `infoic_osc.xml`: a private copy of the chip list used to read the PIC calibration word.
+
+## Run from source
+
+```
+bash run.sh                             # start the app (needs minipro installed)
+bash install-launcher.sh                # optional: add "TL866 Programmer" to the menu
+bash flatpak/build-flatpak.sh           # build the Flatpak bundle yourself
+```
+
+## Licences
+
+* This app: GPL-3.0-or-later (see `LICENSE`).
+* The Flatpak includes **minipro 0.7.4** (GPL-3.0-or-later), built unmodified from
+  <https://gitlab.com/DavidGriffith/minipro> tag `0.7.4`, with its `infoic.xml` and
+  `logicic.xml` chip lists. Its source is at that address and in `flatpak/io.github.hobbywerks.tl866-gui.yml`.
+* PySide6 and Qt are LGPL-3.0. The KDE runtime comes from Flathub.
+* The manufacturer logos in `logos/` are trademarks of their owners. They are used only to
+  identify each chip's manufacturer, are not covered by the GPL, and imply no affiliation
+  or endorsement.

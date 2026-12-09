@@ -1,11 +1,15 @@
 # TL866 Programmer (tl866-gui)
 
-A Linux program for the TL866 family of chip programmers, built on the open-source
+A Linux program for the TL866A and TL866CS chip programmers, built on the open-source
 [minipro](https://gitlab.com/DavidGriffith/minipro) command-line tool. It reads, programs,
 verifies and tests EPROMs, EEPROMs, flash, microcontrollers, GALs, logic ICs and static RAM.
 
 GPL-3.0-or-later. It never connects to the internet and never updates itself. The chip list
 is minipro's own (`infoic.xml` and `logicic.xml`).
+
+![Main window with a 27C128 read into the buffer](docs/screenshots/main-window.png)
+
+![Choosing a chip](docs/screenshots/chip-picker.png)
 
 ## Install (Flatpak)
 
@@ -150,7 +154,7 @@ bash install-launcher.sh                # optional: add "TL866 Programmer" to th
 bash flatpak/build-flatpak.sh           # build the Flatpak bundle yourself
 ```
 
-## Licences
+## Licenses
 
 * This app: GPL-3.0-or-later (see `LICENSE`).
 * The Flatpak includes **minipro 0.7.4** (GPL-3.0-or-later), built unmodified from

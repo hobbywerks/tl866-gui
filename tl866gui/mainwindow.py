@@ -1866,7 +1866,10 @@ class MainWindow(QMainWindow):
         lay = QVBoxLayout(dlg)
         tb = QTextBrowser()
         tb.setOpenExternalLinks(True)
-        tb.setMarkdown(open(p).read() if p else "README.md not found.")
+        text = open(p).read() if p else "README.md not found."
+        # the README's screenshots are for the GitHub page; they aren't shipped with the app
+        text = "\n".join(l for l in text.splitlines() if not l.lstrip().startswith("!["))
+        tb.setMarkdown(text)
         lay.addWidget(tb)
         bb = QDialogButtonBox(QDialogButtonBox.Close)
         bb.rejected.connect(dlg.reject)

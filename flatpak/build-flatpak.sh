@@ -36,7 +36,7 @@ BUNDLE="$(cd "$HERE/../dist" && pwd)/tl866-gui-$VER-$ARCH.flatpak"
 flatpak build-bundle "$HERE/repo" "$BUNDLE" $APP \
   --runtime-repo=https://dl.flathub.org/repo/flathub.flatpakrepo
 ls -lh "$BUNDLE"
-sha256sum "$BUNDLE" | tee "$BUNDLE.sha256"
+(cd "$(dirname "$BUNDLE")" && sha256sum "$(basename "$BUNDLE")" | tee "$(basename "$BUNDLE").sha256")
 
 echo "== Quick check inside the Flatpak"
 flatpak run --command=minipro $APP --version 2>&1 | head -12 || true

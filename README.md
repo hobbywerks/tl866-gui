@@ -47,6 +47,11 @@ plain message saying so.
 *Select IC › Detect 25-series SPI flash* reads an SPI flash chip's ID (8- or 16-pin) and selects
 it for you.
 
+*Tools › Chip list* shows every supported chip as a table you can filter and sort, by part,
+package, manufacturer, type, size or chip ID, with the chip's own entry from minipro's chip list
+underneath. The Type box narrows it to one kind of chip: *Logic* lists the logic ICs with their
+pin count, supply and number of test steps. Double-click a row to select that chip.
+
 ## Reading, verifying and blank checking
 
 * **Read** reads every area of the chip (code, data/EEPROM, config) in one go. With **Read twice

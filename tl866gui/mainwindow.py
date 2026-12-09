@@ -288,6 +288,7 @@ class MainWindow(QMainWindow):
         m.addAction(self.a_usbsetup)
         m.addAction(self.a_selftest)
         m.addAction(self.a_osclog)
+        m.addAction(act("Chip &list…", lambda: self.show_chip_list()))
         m = mb.addMenu("&Help")
         m.addAction(act("&Help", self.show_help, "F1"))
         m.addAction(act("&About", self.about))
@@ -301,6 +302,11 @@ class MainWindow(QMainWindow):
         self.hw_actions = [self.a_read, self.a_readid, self.a_verify, self.a_blank, self.a_test, self.a_selftest]
 
     # ============================================================ device
+    def show_chip_list(self, typ: int | None = None):
+        from .chiplist import ChipListDialog
+        busy = self.runner.busy()
+        ChipListDialog(self.db, self, select_cb=None if busy else self.set_device, typ=typ).exec()
+
     def choose_device(self):
         if self.runner.busy():
             return
@@ -1905,7 +1911,7 @@ class MainWindow(QMainWindow):
         logic = os.path.join(os.path.dirname(self.db.infoic), "logicic.xml")
 
         def link(path):
-            return f'<a href="{QUrl.fromLocalFile(path).toString()}">{path}</a>'
+            return f'<a href="chiplist:{os.path.basename(path)}">{os.path.basename(path)}</a>'
         box = QMessageBox(self)
         box.setWindowTitle(f"About {APP}")
         box.setTextFormat(Qt.RichText)
@@ -1921,7 +1927,8 @@ class MainWindow(QMainWindow):
         for lab in box.findChildren(QLabel):
             lab.setTextInteractionFlags(Qt.TextBrowserInteraction)
             lab.setOpenExternalLinks(False)
-            lab.linkActivated.connect(lambda url: QDesktopServices.openUrl(QUrl(url)))
+            lab.linkActivated.connect(lambda url: self.show_chip_list(5 if "logicic" in url else None)
+                                      if url.startswith("chiplist:") else QDesktopServices.openUrl(QUrl(url)))
         if not self.windowIcon().isNull():
             box.setIconPixmap(self.windowIcon().pixmap(64, 64))
         box.exec()

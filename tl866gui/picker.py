@@ -57,13 +57,6 @@ def full_name(maker: str) -> str:
                         _full_names[k.strip().upper()] = v.strip()
     key = re.sub(r"[^A-Za-z0-9]+", "_", maker).strip("_").upper()
     return _full_names.get(key, maker)
-    keys = {maker, maker.upper(), re.sub(r"[^A-Za-z0-9]+", "_", maker).strip("_").upper()}
-    files = {f.rsplit(".", 1)[0].upper(): f for f in os.listdir(LOGO_DIR)
-             if f.lower().endswith((".png", ".svg", ".jpg", ".jpeg"))}
-    for k in keys:
-        if k.upper() in files:
-            return os.path.join(LOGO_DIR, files[k.upper()])
-    return None
 
 RECENT = "★ Recently used"
 TYPES = [("ALL", None), ("ROM/FLASH/NVRAM", 1), ("MCU/MPU", 2), ("PLD/GAL/CPLD", 3), ("SRAM/NVRAM", 4), ("Logic IC", 5)]

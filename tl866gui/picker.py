@@ -66,7 +66,7 @@ def full_name(maker: str) -> str:
     return None
 
 RECENT = "★ Recently used"
-TYPES = [("ALL", None), ("ROM/FLASH/NVRAM", 1), ("MCU/MPU", 2), ("PLD/GAL/CPLD", 3), ("SRAM/DRAM", 4), ("Logic IC", 5)]
+TYPES = [("ALL", None), ("ROM/FLASH/NVRAM", 1), ("MCU/MPU", 2), ("PLD/GAL/CPLD", 3), ("SRAM/NVRAM", 4), ("Logic IC", 5)]
 
 
 class LogoBox(QFrame):
@@ -245,10 +245,9 @@ class ChipPicker(QDialog):
         self._fill_devices()
         n = len(ranked)
         self.total.setText(f"IC Total: {n}" + (f"   ·   makers: {len(names) - (1 if RECENT in groups else 0)}" if q else ""))
-        hint = dbmod.unsupported_hint(q) if q and not main else None
+        hint = dbmod.unsupported_hint(q, main) if q else None
         if hint:
-            self.hint.setText(f"<b>{q}</b> looks like a {hint}. The TL866 can't read or test {hint}s: it handles "
-                              "memories, microcontrollers, GALs and 74/40-series logic.")
+            self.hint.setText(hint + (" Parts that merely contain the number are listed." if n else ""))
         elif q and not n:
             self.hint.setText(f"No device matches <b>{q}</b>.")
         elif q and not main and sim:

@@ -157,6 +157,7 @@ In `~/.local/share/tl866-gui/`:
 bash run.sh                             # start the app (needs minipro installed)
 bash install-launcher.sh                # optional: add "TL866 Programmer" to the menu
 bash flatpak/build-flatpak.sh           # build the Flatpak bundle yourself
+bash update-minipro.sh                  # move the Flatpak to the newest minipro release
 ```
 
 ## Licenses

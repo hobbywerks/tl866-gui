@@ -128,7 +128,8 @@ def find_share_dir() -> str | None:
                 return m.group(1)
         except Exception:
             pass
-    for d in ("/app/share/minipro", "/usr/local/share/minipro", "/usr/share/minipro"):
+    for d in ("/app/share/minipro", "/usr/local/share/minipro", "/usr/share/minipro",
+              "/opt/homebrew/share/minipro"):          # last: Homebrew on Apple Silicon Macs
         if os.path.isfile(os.path.join(d, "infoic.xml")):
             return d
     return None
@@ -272,6 +273,7 @@ UNSUPPORTED_HINTS = {
     "555": "analog timer", "556": "analog timer", "LM": "analog part", "NE5": "analog part",
     "TL07": "op-amp", "UA7": "op-amp", "78": "voltage regulator", "79": "voltage regulator",
     "4164": "DRAM", "41256": "DRAM", "4116": "DRAM", "41464": "DRAM",
+    "2114": "4-bit static RAM", "2102": "1-bit static RAM",
 }
 
 
@@ -285,12 +287,18 @@ def normalise(q: str) -> str:
     return s
 
 
-def unsupported_hint(q: str) -> str | None:
+def unsupported_hint(q: str, matches: list | None = None) -> str | None:
+    """A sentence explaining that the part typed in is something the TL866 can't handle (a CPU,
+    DRAM, ...), unless a supported chip's name actually starts with it."""
     s = normalise(q)
-    for k, v in UNSUPPORTED_HINTS.items():
-        if s.startswith(k) or s == k:
-            return v
-    return None
+    kind = next((v for k, v in UNSUPPORTED_HINTS.items() if s.startswith(k)), None)
+    if not kind:
+        return None
+    if matches and any(normalise(d.base).startswith(s) for d in matches):
+        return None
+    a = "an" if kind[0] in "aeiouAEIOU" else "a"
+    return (f"<b>{q}</b> looks like {a} {kind}. The TL866 can't read or test {kind}s: it handles "
+            "memories, microcontrollers, GALs, static RAM and 74/40-series logic.")
 
 
 def search(devices: list[Device], query: str, type_filter: int | None = None, limit: int = 3000):

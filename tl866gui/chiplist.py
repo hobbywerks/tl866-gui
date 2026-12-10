@@ -11,7 +11,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QDialog, QDialogButtonBox, QHB
                                QComboBox, QLineEdit, QPlainTextEdit, QPushButton, QSplitter, QTableView, QVBoxLayout,
                                QWidget)
 
-from .db import TYPE_NAMES, Database, Device
+from .db import TYPE_NAMES, Database, Device, unsupported_hint
 
 COLUMNS = ("Device", "Package", "Manufacturer", "Type", "Size", "Chip ID", "Pins")
 LOGIC_COLUMNS = ("Device", "Package", "Pins", "Supply", "Test steps")
@@ -194,6 +194,10 @@ class ChipListDialog(QDialog):
         split.addWidget(w)
         split.setSizes([420, 220])
         lay.addWidget(split, 1)
+        self.hint = QLabel()
+        self.hint.setWordWrap(True)
+        self.hint.hide()
+        lay.addWidget(self.hint)
 
         bb = QDialogButtonBox()
         self.select_btn = QPushButton("Select this chip")
@@ -226,6 +230,10 @@ class ChipListDialog(QDialog):
         n = self.model.rowCount()
         total = sum(1 for d in self.model.all if typ is None or d.type == typ)
         self.count.setText(f"{n:,} of {total:,}")
+        words = text.split()
+        h = unsupported_hint(words[0], self.model.devs) if len(words) == 1 else None
+        self.hint.setText(h or "")
+        self.hint.setVisible(bool(h))
         if n:
             self.table.setCurrentIndex(self.model.index(0, 0))
         else:

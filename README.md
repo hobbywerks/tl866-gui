@@ -103,7 +103,8 @@ GALs use the **Fuses** tab: the fuse map is shown as JEDEC text with its checksu
 
 * The hex view zooms with Ctrl+mouse wheel. PICs are shown as 14-bit words, and 16-bit EPROMs
   (27C1024, 27C2048, 27C4096, …) as 16-bit words with word addresses. The ASCII column shows any
-  text, with readable runs in bold.
+  text, with readable runs in bold. *View › Wide rows when there's room* shows 32 or 64 bytes per row
+  when the window is wide enough, in blocks of 16; the normal view is 16 bytes per row.
 * **Find** (Ctrl+F; text or hex bytes), **Find next** (F3), **Goto** (Ctrl+G), **Fill block**,
   **Define block** (Ctrl+B), **Copy/Paste** hex (Ctrl+C / Ctrl+V) and **Block save as text**.
 * **File formats:** binary (`.bin`), Intel HEX and Motorola S-record (S19/S28/S37). GALs use

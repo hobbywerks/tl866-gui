@@ -283,6 +283,14 @@ class MainWindow(QMainWindow):
         self.a_osclog = act("Open &calibration log", self.open_osc_log)
         self.a_checkprog = act("Check &programmer", lambda: self.check_programmer(report=True))
         self.a_usbsetup = act("&USB access setup…", lambda: self._usb_setup(usb_state()[1]))
+        self.a_wide = act("&Wide rows when there's room", self._toggle_wide)
+        self.a_wide.setCheckable(True)
+        self.a_wide.setChecked(self.settings.value("hex/wide", False, type=bool))
+        self.a_wide.setToolTip("Show 32 or 64 bytes per row when the window is wide enough")
+        m = mb.addMenu("&View")
+        m.addAction(self.a_wide)
+        for hv in (self.hex_code, self.hex_data):
+            hv.set_wide(self.a_wide.isChecked())
         m = mb.addMenu("&Tools")
         m.addAction(self.a_checkprog)
         m.addAction(self.a_usbsetup)
@@ -302,6 +310,12 @@ class MainWindow(QMainWindow):
         self.hw_actions = [self.a_read, self.a_readid, self.a_verify, self.a_blank, self.a_test, self.a_selftest]
 
     # ============================================================ device
+    def _toggle_wide(self, *_):
+        on = self.a_wide.isChecked()
+        self.settings.setValue("hex/wide", on)
+        for hv in (self.hex_code, self.hex_data):
+            hv.set_wide(on)
+
     def show_chip_list(self, typ: int | None = None):
         from .chiplist import ChipListDialog
         busy = self.runner.busy()

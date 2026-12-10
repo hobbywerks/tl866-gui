@@ -11,16 +11,19 @@ LOG="$HERE/../probe/flatpak-build-$(date +%Y%m%d-%H%M%S).log"
 mkdir -p "$HERE/../probe"
 exec > >(tee "$LOG") 2>&1
 
-# Don't build a version that's already released: offer to raise it first.
+# Building a version that's already released: either an extra build of it for another processor
+# (keep the version), or new code (raise the version).
 INIT="$HERE/../tl866gui/__init__.py"
 VER=$(sed -n 's/^__version__ = "\(.*\)"/\1/p' "$INIT")
 if git -C "$HERE/.." ls-remote --exit-code --tags origin "refs/tags/v$VER" >/dev/null 2>&1; then
   NEXT=$(echo "$VER" | awk -F. -v OFS=. '{ $NF = $NF + 1; print }')
   echo "Version $VER is already released on GitHub."
-  read -r -p "Make this build version $NEXT? [Y/n] " a
-  case "${a:-y}" in
-    [Yy]*) sed -i "s/^__version__ = \".*\"/__version__ = \"$NEXT\"/" "$INIT"; echo "Now version $NEXT." ;;
-    *) echo "Building $VER anyway (don't publish it as a new release)." ;;
+  echo "  1) New code: make this build version $NEXT"
+  echo "  2) Same code, built for this processor ($(flatpak --default-arch)): keep version $VER"
+  read -r -p "Choose 1 or 2 [1]: " a
+  case "${a:-1}" in
+    2) echo "Keeping version $VER. Add the bundle to the existing v$VER release." ;;
+    *) sed -i "s/^__version__ = \".*\"/__version__ = \"$NEXT\"/" "$INIT"; echo "Now version $NEXT." ;;
   esac
 fi
 

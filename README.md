@@ -104,7 +104,8 @@ GALs use the **Fuses** tab: the fuse map is shown as JEDEC text with its checksu
 * The hex view zooms with Ctrl+mouse wheel. PICs are shown as 14-bit words, and 16-bit EPROMs
   (27C1024, 27C2048, 27C4096, …) as 16-bit words with word addresses. The ASCII column shows any
   text, with readable runs in bold. *View › Wide rows when there's room* shows 32 or 64 bytes per row
-  when the window is wide enough, in blocks of 16; the normal view is 16 bytes per row.
+  (16 or 32 words for 16-bit chips and PICs) when the window is wide enough, in blocks of 16 bytes;
+  the normal view is 16 bytes (8 words) per row.
 * **Find** (Ctrl+F; text or hex bytes), **Find next** (F3), **Goto** (Ctrl+G), **Fill block**,
   **Define block** (Ctrl+B), **Copy/Paste** hex (Ctrl+C / Ctrl+V) and **Block save as text**.
 * **File formats:** binary (`.bin`), Intel HEX and Motorola S-record (S19/S28/S37). GALs use
@@ -168,6 +169,18 @@ bash update-minipro.sh                  # move the Flatpak to the newest minipro
   <https://gitlab.com/DavidGriffith/minipro> tag `0.7.4`, with its `infoic.xml` and
   `logicic.xml` chip lists. Its source is at that address and in `flatpak/io.github.hobbywerks.tl866-gui.yml`.
 * PySide6 and Qt are LGPL-3.0. The KDE runtime comes from Flathub.
-* The manufacturer logos in `logos/` are trademarks of their owners. They are used only to
-  identify each chip's manufacturer, are not covered by the GPL, and imply no affiliation
-  or endorsement.
+* The manufacturer logos in `logos/` are not covered by the GPL (see *Trademarks*).
+
+## Trademarks
+
+All manufacturer names and logos shown in this application are trademarks of their respective
+owners. They are used only to identify the manufacturers of supported devices, and their use does
+not imply any affiliation with or endorsement by those companies. If you own one of these marks
+and would like it removed, please
+[open an issue on this repository](https://github.com/hobbywerks/tl866-gui/issues) and it will be
+removed promptly.
+
+<!-- github-only -->
+---
+*Curious about the names in the chip list? [Where did all the chip makers go?](docs/MANUFACTURERS.md)*
+<!-- /github-only -->

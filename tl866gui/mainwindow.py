@@ -1889,6 +1889,8 @@ class MainWindow(QMainWindow):
         text = open(p).read() if p else "README.md not found."
         # the README's screenshots are for the GitHub page; they aren't shipped with the app
         text = "\n".join(l for l in text.splitlines() if not l.lstrip().startswith("!["))
+        # parts marked github-only (links to pages that aren't shipped with the app)
+        text = re.sub(r"<!-- github-only -->.*?<!-- /github-only -->", "", text, flags=re.S)
         tb.setMarkdown(text)
         lay.addWidget(tb)
         bb = QDialogButtonBox(QDialogButtonBox.Close)
@@ -1937,7 +1939,13 @@ class MainWindow(QMainWindow):
             f"Programmer: {self.programmer or 'not connected'}<br><br>"
             f"Chip list: {link(self.db.infoic)} ({n_dev:,} devices)<br>"
             + (f"Logic ICs: {link(logic)} ({n_logic:,} logic ICs)<br>" if os.path.exists(logic) else "")
-            + "<br>GPL-3.0-or-later. No network access, no updates.")
+            + "<br>GPL-3.0-or-later. No network access, no updates."
+            + "<p><small>All manufacturer names and logos shown in this application are trademarks of "
+              "their respective owners. They are used only to identify the manufacturers of supported "
+              "devices, and their use does not imply any affiliation with or endorsement by those "
+              "companies. If you own one of these marks and would like it removed, please "
+              '<a href="https://github.com/hobbywerks/tl866-gui/issues">open an issue on this '
+              "repository</a> and it will be removed promptly.</small></p>")
         for lab in box.findChildren(QLabel):
             lab.setTextInteractionFlags(Qt.TextBrowserInteraction)
             lab.setOpenExternalLinks(False)

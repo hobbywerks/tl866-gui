@@ -57,25 +57,28 @@ class HexView(QAbstractScrollArea):
         self.ensure_visible(self.cursor)
         self.viewport().update()
 
+    def _block(self) -> int:
+        """Columns per block: 16 bytes, or 8 words (also 16 bytes)."""
+        return 8 if self.word_mode else 16
+
     def _gap(self, pr: int) -> int:
-        """Extra space between blocks of 16 bytes on wide rows."""
-        return self.cw if pr > 16 else 0
+        """Extra space between blocks on wide rows."""
+        return self.cw if pr > self._block() else 0
 
     def _colx(self, c: int) -> int:
         """x offset of hex column c from the start of the hex area."""
-        return c * self.cell_w + (c // 16) * self._gap(self._pr)
+        return c * self.cell_w + (c // self._block()) * self._gap(self._pr)
 
     def _hex_w(self, pr: int) -> int:
-        return pr * self.cell_w + ((pr - 1) // 16) * self._gap(pr)
+        return pr * self.cell_w + ((pr - 1) // self._block()) * self._gap(pr)
 
     def _choose_pr(self) -> int:
-        if self.word_mode:
-            return 8
+        b = self._block()
         if not self.wide:
-            return 16
+            return b
         avail = self.viewport().width()
-        n = 16
-        while n < 64:
+        n = b
+        while n < 4 * b:
             m = n * 2
             need = self.addr_w + self._hex_w(m) + self.cw * 2 + \
                 (self.cw * m * self._cpu() + self.cw if getattr(self, "show_ascii", True) else 0)
@@ -160,7 +163,10 @@ class HexView(QAbstractScrollArea):
         p.setPen(dim)
         p.drawText(x0 + 2, self.asc + 2, "Address")
         for c in range(pr):
-            label = f"{c:X}/{c + 8:X}" if self.word_mode else f"{c:02X}"
+            if self.word_mode:
+                label = f"{c:X}/{c + 8:X}" if pr == 8 else (f"{c:X}" if pr <= 16 else f"{c:02X}")
+            else:
+                label = f"{c:02X}"
             p.drawText(x0 + self.addr_w + self._colx(c), self.asc + 2, label)
         if self.show_ascii:
             p.drawText(x0 + self.addr_w + self._hex_w(pr) + self.cw * 2, self.asc + 2, "ASCII")
@@ -234,11 +240,12 @@ class HexView(QAbstractScrollArea):
         row = self.verticalScrollBar().value() + y // self.lh
         pr = self.per_row()
         if 0 <= x < self._hex_w(pr):
-            block = 16 * self.cell_w + self._gap(pr)
-            g, within = divmod(x, block) if pr > 16 else (0, x)
-            if within >= 16 * self.cell_w and pr > 16:
+            b = self._block()
+            block = b * self.cell_w + self._gap(pr)
+            g, within = divmod(x, block) if pr > b else (0, x)
+            if within >= b * self.cell_w and pr > b:
                 return None                      # in the gap between blocks
-            col = g * 16 + within // self.cell_w
+            col = g * b + within // self.cell_w
         else:
             ax = x - self._hex_w(pr) - self.cw * 2
             if not self.show_ascii or not (0 <= ax < pr * self._cpu() * self.cw):

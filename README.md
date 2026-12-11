@@ -15,7 +15,7 @@ is minipro's own (`infoic.xml` and `logicic.xml`).
 
 1. Download `tl866-gui-<version>-x86_64.flatpak` from the
    [Releases page](https://github.com/hobbywerks/tl866-gui/releases).
-2. Double-click it to open it in your software centre (Discover, Bazaar, GNOME Software), or run:
+2. Double-click it to open it in your software center (Discover, Bazaar, GNOME Software), or run:
    ```
    flatpak install --user tl866-gui-<version>-x86_64.flatpak
    ```
@@ -45,7 +45,7 @@ holds your last chips. Parts the TL866 can't handle (CPUs, UARTs, DRAM, analog c
 plain message saying so.
 
 Each chip has a short description, shown in the picker and next to the chip name in the main
-window: the organisation and kind of memory for memory chips ("32K × 8 EPROM",
+window: the organization and kind of memory for memory chips ("32K × 8 EPROM",
 "256K × 16 flash memory"), and what the part does for logic ICs ("Quad 2-input NAND gate").
 Words search the descriptions too, so "nand" or "decade counter" finds logic chips by function.
 

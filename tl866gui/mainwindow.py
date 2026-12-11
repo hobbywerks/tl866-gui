@@ -646,7 +646,7 @@ class MainWindow(QMainWindow):
                 done = sum(1 for s in steps if s.exit_code is not None)
                 self.status(f"Stopped after {done} of {len(steps)} phases: the chip may be only partly written", "bad")
             else:
-                self.status("Cancelled", "bad")
+                self.status("Canceled", "bad")
             return
         if cb:
             cb(ok, steps)

@@ -6,7 +6,7 @@ import os
 
 from PySide6.QtCore import QProcess, QTimer
 from PySide6.QtGui import QFontDatabase
-from PySide6.QtWidgets import (QApplication, QDialog, QDialogButtonBox, QHBoxLayout, QLabel, QLayout, QPlainTextEdit,
+from PySide6.QtWidgets import (QApplication, QDialog, QDialogButtonBox, QHBoxLayout, QLabel, QPlainTextEdit, QSizePolicy,
                                QPushButton, QVBoxLayout, QWidget)
 
 IDS = {("04d8", "e11c"): "TL866A/CS", ("a466", "0a53"): "TL866II+/T48/T56", ("a466", "1a86"): "T76"}
@@ -105,6 +105,7 @@ class UsbSetupDialog(QDialog):
         lay.addLayout(row)
         self.state = QLabel()
         self.state.setWordWrap(True)
+        self.state.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Maximum)
         lay.addWidget(self.state)
 
         self.manual_btn = QPushButton("Show how to do it by hand")
@@ -129,7 +130,8 @@ class UsbSetupDialog(QDialog):
         cr.addStretch(1)
         ml.addLayout(cr)
         self.manual.hide()
-        lay.addWidget(self.manual)
+        lay.addWidget(self.manual, 1)
+        lay.addStretch(0)
 
         note = QLabel("<small>The rule lets whoever is logged in at this computer use TL866-family programmers. "
                       f"It is saved as {RULE_FILE}.</small>")
@@ -141,14 +143,18 @@ class UsbSetupDialog(QDialog):
         self.timer = QTimer(self)
         self.timer.setInterval(1000)
         self.timer.timeout.connect(self._poll)
-        for w in (text, self.state, note):
-            w.setFixedWidth(600)
-        lay.setSizeConstraint(QLayout.SetFixedSize)
+        # resizable; starts 600 px wide and grows or shrinks to fit when the manual steps
+        # are shown or hidden
+        self.setMinimumWidth(420)
+        self.resize(600, self.sizeHint().height())
 
     def _toggle_manual(self, show: bool | None = None):
         vis = not self.manual.isVisible() if show is None else show
         self.manual.setVisible(vis)
         self.manual_btn.setText("Hide the manual steps" if vis else "Show how to do it by hand")
+        w = self.width()
+        self.layout().activate()
+        self.resize(w, self.sizeHint().height() if not vis else max(self.height(), self.sizeHint().height()))
 
     def _say(self, html: str):
         self.state.setText(html)
@@ -179,7 +185,7 @@ class UsbSetupDialog(QDialog):
             return
         if code == 126:
             self.install_btn.setEnabled(True)
-            self._say("The password prompt was cancelled. Nothing was changed.")
+            self._say("The password prompt was canceled. Nothing was changed.")
         elif "org.freedesktop.Flatpak" in out or "Portal" in out or "flatpak-spawn" in out:
             self._fallback("This copy of the app isn't allowed to run commands outside its sandbox.")
         elif code == 127:

@@ -119,7 +119,7 @@ class ChipPicker(QDialog):
         g = QGroupBox("Search Device")
         gl = QVBoxLayout(g)
         self.edit = QLineEdit(initial)
-        self.edit.setPlaceholderText("e.g. 27C256, 74LS151")
+        self.edit.setPlaceholderText("e.g. 27C256, 74LS151, nand")
         self.edit.setClearButtonEnabled(True)
         gl.addWidget(self.edit)
         ll.addWidget(g)
@@ -272,7 +272,8 @@ class ChipPicker(QDialog):
                 label += f"   ({d.maker})"
             li = QListWidgetItem(label)
             li.setData(Qt.UserRole, d)
-            li.setToolTip(f"{d.name}\n{d.maker} · {d.package} · {d.type_name} · {d.size_text()}")
+            li.setToolTip(f"{d.name}\n" + (f"{d.description}\n" if d.description else "")
+                          + f"{d.maker} · {d.package} · {d.type_name} · {d.size_text()}")
             self.devices.addItem(li)
         if self.devices.count():
             self.devices.setCurrentRow(0)
@@ -282,8 +283,8 @@ class ChipPicker(QDialog):
         it = self.devices.currentItem()
         d = it.data(Qt.UserRole) if it else None
         self.sel_btn.setEnabled(d is not None)
-        self.dev_info.setText(f"<b>{d.name}</b><br>{d.maker} · {d.package or '?'} · {d.type_name} · {d.size_text()}"
-                              if d else "")
+        self.dev_info.setText(f"<b>{d.name}</b><br>" + (f"{d.description}<br>" if d.description else "")
+                              + f"{d.maker} · {d.package or '?'} · {d.type_name} · {d.size_text()}" if d else "")
 
     # ---- keys / accept -----------------------------------------------------
     def keyPressEvent(self, e):

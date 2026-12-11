@@ -13,15 +13,15 @@ from PySide6.QtWidgets import (QAbstractItemView, QDialog, QDialogButtonBox, QHB
 
 from .db import TYPE_NAMES, Database, Device, unsupported_hint
 
-COLUMNS = ("Device", "Package", "Manufacturer", "Type", "Size", "Chip ID", "Pins")
-LOGIC_COLUMNS = ("Device", "Package", "Pins", "Supply", "Test steps")
+COLUMNS = ("Device", "Description", "Package", "Manufacturer", "Type", "Size", "Chip ID", "Pins")
+LOGIC_COLUMNS = ("Device", "Description", "Package", "Pins", "Supply", "Test steps")
 
 
 def _key(d: Device, col: int, logic: bool = False):
     if logic:
-        return (d.base.upper(), d.package, d.pins, d.voltage, len(d.vectors))[col]
-    return (d.base.upper(), d.package, d.maker.upper(), d.type_name, d.code_size + d.data_size,
-            d.chip_id, d.pins)[col]
+        return (d.base.upper(), d.description.upper(), d.package, d.pins, d.voltage, len(d.vectors))[col]
+    return (d.base.upper(), d.description.upper(), d.package, d.maker.upper(), d.type_name,
+            d.code_size + d.data_size, d.chip_id, d.pins)[col]
 
 
 class _Model(QAbstractTableModel):
@@ -34,8 +34,9 @@ class _Model(QAbstractTableModel):
         self.devs = list(devices)
         self.words: list[str] = []
         self.type: int | None = None
-        self.sort_col, self.sort_order = 2, Qt.AscendingOrder
-        self.hay = {id(d): f"{d.name} {d.maker} {d.type_name} 0x{d.chip_id:X}".upper() for d in devices}
+        self.sort_col, self.sort_order = 3, Qt.AscendingOrder
+        self.hay = {id(d): f"{d.name} {d.maker} {d.type_name} 0x{d.chip_id:X} {d.description}".upper()
+                    for d in devices}
 
     def rowCount(self, parent=QModelIndex()):
         return 0 if parent.isValid() else len(self.devs)
@@ -59,9 +60,9 @@ class _Model(QAbstractTableModel):
         d = self.devs[idx.row()]
         if role == Qt.DisplayRole:
             if self.logic:
-                return (d.base.replace(",", ", "), d.package, str(d.pins) if d.pins else "", d.voltage,
-                        str(len(d.vectors)))[idx.column()]
-            return (d.base, d.package, d.maker, d.type_name, d.size_text() if not d.is_logic else "",
+                return (d.base.replace(",", ", "), d.description, d.package, str(d.pins) if d.pins else "",
+                        d.voltage, str(len(d.vectors)))[idx.column()]
+            return (d.base, d.description, d.package, d.maker, d.type_name, d.size_text() if not d.is_logic else "",
                     f"0x{d.chip_id:X}" if d.chip_id else "", str(d.pins) if d.pins else "")[idx.column()]
         if role == Qt.ToolTipRole:
             return d.name
@@ -149,7 +150,7 @@ class ChipListDialog(QDialog):
 
         top = QHBoxLayout()
         self.search = QLineEdit()
-        self.search.setPlaceholderText("Filter by part, package, manufacturer, type or chip ID (e.g. 27C256 DIP28)")
+        self.search.setPlaceholderText("Filter by part, description, package, manufacturer, type or chip ID (e.g. 27C256 DIP28, nand)")
         self.search.setClearButtonEnabled(True)
         top.addWidget(self.search, 1)
         self.type_box = QComboBox()
@@ -166,7 +167,7 @@ class ChipListDialog(QDialog):
         self.model = _Model(db.devices)
         self.table = QTableView()
         self.table.setModel(self.model)
-        self.table.horizontalHeader().setSortIndicator(2, Qt.AscendingOrder)
+        self.table.horizontalHeader().setSortIndicator(3, Qt.AscendingOrder)
         self.table.setSortingEnabled(True)
         self.table.setSelectionBehavior(QAbstractItemView.SelectRows)
         self.table.setSelectionMode(QAbstractItemView.SingleSelection)
@@ -215,13 +216,13 @@ class ChipListDialog(QDialog):
         self.table.doubleClicked.connect(lambda *_: self._select() if select_cb else None)
         self._filter("")
         self.setWindowTitle("Logic ICs" if typ == 5 else "Chip list")
-        self.resize(900, 680)
+        self.resize(1100, 680)
 
     def _filter(self, text: str):
         typ = self.type_box.currentData()
         was_logic = self.model.logic
         if (typ == 5) != was_logic:      # switching between the two column layouts
-            col = 0 if typ == 5 else 2
+            col = 0 if typ == 5 else 3
             self.model.sort_col = col
             self.table.horizontalHeader().setSortIndicator(col, Qt.AscendingOrder)
         self.model.set_filter(text, typ)
@@ -240,7 +241,7 @@ class ChipListDialog(QDialog):
             self._show()
 
     def _widths(self):
-        widths = (330, 80, 60, 70, 90) if self.model.logic else (170, 80, 170, 90, 150, 100, 50)
+        widths = (250, 340, 70, 50, 60, 80) if self.model.logic else (160, 230, 80, 150, 80, 140, 90, 50)
         for col, w in enumerate(widths):
             self.table.setColumnWidth(col, w)
 

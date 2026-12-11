@@ -16,7 +16,7 @@ from dataclasses import dataclass, field
 
 CACHE_DIR = os.path.expanduser("~/.cache/tl866-gui")
 DATA_DIR = os.path.expanduser("~/.local/share/tl866-gui")
-CACHE_VERSION = 7
+CACHE_VERSION = 9
 
 TYPE_NAMES = {1: "Memory", 2: "MCU", 3: "PLD/GAL", 4: "SRAM/NVRAM", 5: "Logic"}
 
@@ -51,10 +51,19 @@ class Device:
     flags: int = 0
     vectors: list = field(default_factory=list)  # logic ICs only
     voltage: str = ""                            # logic ICs only
+    desc: str = ""                               # description given in an extra logic test file
+    source: str = ""                             # "", or "app"/"user" for extra logic tests
+    untested: bool = False                       # extra logic test not yet run on a real chip
 
     @property
     def type_name(self) -> str:
         return TYPE_NAMES.get(self.type, "?")
+
+    @property
+    def description(self) -> str:
+        """'32K × 8 EPROM', 'Quad 2-input NAND gate' ... ('' if unknown)."""
+        from .descriptions import cached
+        return cached(self)
 
     @property
     def is_pic(self) -> bool:
@@ -148,6 +157,7 @@ class Database:
         self.devices: list[Device] = []
         self.by_name: dict[str, Device] = {}
         self.configs: dict[str, Config] = {}
+        self.logic_problems: list[str] = []
         self._load()
 
     # ---- loading -------------------------------------------------------
@@ -159,7 +169,8 @@ class Database:
                 st.append((f, s.st_mtime_ns, s.st_size))
             except OSError:
                 st.append((f, 0, 0))
-        return (CACHE_VERSION, tuple(st))
+        from . import logicextra
+        return (CACHE_VERSION, tuple(st), logicextra.stamp())
 
     def _load(self):
         os.makedirs(CACHE_DIR, exist_ok=True)
@@ -170,6 +181,7 @@ class Database:
                 saved = pickle.load(f)
             if saved["stamp"] == stamp:
                 self.devices, self.configs = saved["devices"], saved["configs"]
+                self.logic_problems = saved.get("logic_problems", [])
                 self._index()
                 return
         except Exception:
@@ -179,7 +191,8 @@ class Database:
         self._index()
         try:
             with open(cache, "wb") as f:
-                pickle.dump({"stamp": stamp, "devices": self.devices, "configs": self.configs}, f)
+                pickle.dump({"stamp": stamp, "devices": self.devices, "configs": self.configs,
+                             "logic_problems": self.logic_problems}, f)
         except OSError:
             pass
 
@@ -241,6 +254,14 @@ class Database:
             self.devices.extend(overrides.values())
 
     def _parse_logicic(self):
+        from . import logicextra
+        extra = logicextra.load()
+        self.logic_problems = extra.problems
+        for x in extra.ics:                  # first, so they replace minipro's tests of the same name
+            self.devices.append(Device(
+                name=x.name, base=x.name, package=f"DIP{x.pins}", maker="Logic", type=5, pins=x.pins,
+                vectors=x.vectors, voltage=x.voltage, desc=x.description, source=x.source,
+                untested=not x.tested))
         if not os.path.isfile(self.logicic):
             return
         root = ET.parse(self.logicic).getroot()
@@ -289,6 +310,14 @@ def normalise(q: str) -> str:
     m = _LOGIC_FAMILY.match(s)
     if m:
         s = m.group(1) + m.group(3)
+        if re.fullmatch(r"74(4[05]\d{2,3})", s):        # 74HC4051, 74HCT4094 ... = CMOS 4051, 4094
+            s = s[2:]
+    m = re.fullmatch(r"MC14(\d{3})(B|UB)?[A-Z]*", s)     # Motorola MC14013B = 4013, MC14511 = 4511
+    if m:
+        s = "4" + m.group(1)
+    m = re.fullmatch(r"(4[05]\d{2,3})(B|UB|BE|BCN|BCP|BF|AE|BM|BP|BT|N|P|E)", s)
+    if m:                                               # CD4014BE, HEF4094BP, MC14... -> 4014, 4094
+        s = m.group(1)
     return s
 
 
@@ -313,6 +342,8 @@ def search(devices: list[Device], query: str, type_filter: int | None = None, li
     if not q:
         return pool[:limit], []
     nq = normalise(q)
+    # plain words ("nand", "decade counter", "flash") also search the descriptions
+    words = q.split() if re.search(r"[A-Z]{3}", q) and not re.search(r"\d{3}", q) else []
     exact, prefix, sub, similar = [], [], [], []
     for d in pool:
         n = d.name.upper()
@@ -322,6 +353,8 @@ def search(devices: list[Device], query: str, type_filter: int | None = None, li
         elif b.startswith(q) or (nq != q and b.startswith(nq)):
             prefix.append(d)
         elif q in n or (nq != q and nq in b):
+            sub.append(d)
+        elif words and all(w in d.description.upper() for w in words):
             sub.append(d)
         elif len(nq) >= 3 and _similar(nq, b):
             similar.append(d)

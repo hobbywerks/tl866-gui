@@ -164,6 +164,12 @@ class LogicResultDialog(QDialog):
                        "<br>".join(findings or [f"{errs} wrong bit(s): see the table."]))
         else:
             summary = "" if ok else f"{errs} wrong output level(s). Bad pins: " + ", ".join(self._bad_pins(pins, rows))
+            if getattr(dev, "untested", False):
+                summary += (("<br>" if summary else "") +
+                            "<i>This test is new and hasn't been checked on a real chip yet. "
+                            + ("If the chip is known to work, the test itself may be wrong." if not ok else
+                               "If the chip is known to be good, this PASS confirms the test.")
+                            + " Please report it on the project's Issues page.</i>")
         head = QLabel(f"<h3 style='color:{'#3a3' if ok else '#c33'}'>{dev.base}: {'PASS' if ok else 'FAIL'}</h3>" + summary)
         head.setWordWrap(True)
         lay.addWidget(head)

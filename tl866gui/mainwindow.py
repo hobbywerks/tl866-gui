@@ -28,6 +28,7 @@ from . import formats
 from .fileparts import FILE_FILTER, WordFileOptions, PartDialog, load_part, save_part
 from .usbsetup import UsbSetupDialog, usb_state, vendor_app_running
 from . import ramtest
+from . import logicextra
 from .configedit import ConfigEditor, lockout_warnings
 from .confirm import ConfirmWrite, ProgramOptions
 from .runner import (Runner, Step, decode_id, flatpak_args, minipro_exe, osccal_infoic, parse_config, parse_id,
@@ -74,6 +75,8 @@ class MainWindow(QMainWindow):
         last = self.settings.value("last_device", "")
         d = self.db.get(last) if last else None
         self.set_device(d, ask_remove=False, announce=False)
+        for p in getattr(self.db, "logic_problems", []):
+            self.log("Logic tests: " + p)
         QTimer.singleShot(200, self.check_programmer)
 
     # =================================================================== UI
@@ -297,6 +300,7 @@ class MainWindow(QMainWindow):
         m.addAction(self.a_selftest)
         m.addAction(self.a_osclog)
         m.addAction(act("Chip &list…", lambda: self.show_chip_list()))
+        m.addAction(act("My &logic tests…", self.my_logic_tests))
         m = mb.addMenu("&Help")
         m.addAction(act("&Help", self.show_help, "F1"))
         m.addAction(act("&About", self.about))
@@ -320,6 +324,25 @@ class MainWindow(QMainWindow):
         from .chiplist import ChipListDialog
         busy = self.runner.busy()
         ChipListDialog(self.db, self, select_cb=None if busy else self.set_device, typ=typ).exec()
+
+    def my_logic_tests(self):
+        logicextra.dialog(self, self.db, self.reload_chip_lists)
+
+    def reload_chip_lists(self):
+        """Re-read the chip lists (after the user edits their logic tests)."""
+        if self.runner.busy():
+            return self.db
+        self.db = Database(self.db.share_dir)
+        name = self.dev.name if self.dev else None
+        n = sum(1 for d in self.db.devices if d.is_logic and d.source == "user")
+        self.log(f"Chip lists reloaded: {n} logic test{'s' if n != 1 else ''} of your own.")
+        for p in self.db.logic_problems:
+            self.log("  " + p)
+        if name:
+            nd = self.db.get(name)
+            if nd is not None:
+                self.set_device(nd, ask_remove=False, announce=False)
+        return self.db
 
     def choose_device(self):
         if self.runner.busy():
@@ -373,7 +396,13 @@ class MainWindow(QMainWindow):
         idtxt = f" · ID 0x{d.chip_id:X}" if d.chip_id and not d.word_mode else ""
         ck = (f" · JEDEC checksum <b>{self._jed_checksum()}</b>" if d.type == 3 else
               "" if (d.is_logic or d.is_sram) else f" · checksum <b>0x{self.buf.checksum():08X}</b>")
-        self.dev_info.setText(f"<b>{d.maker}</b> · {d.package} · {d.type_name} · {d.size_text()}{idtxt}{ck}")
+        desc = d.description
+        if d.is_logic:
+            lead = f"{desc} · " if desc else f"{d.type_name} · "
+            self.dev_info.setText(f"{lead}{d.package} · {d.voltage}{ck}")
+        else:
+            lead = f"{desc} · " if desc else ""
+            self.dev_info.setText(f"{lead}<b>{d.maker}</b> · {d.package} · {d.type_name} · {d.size_text()}{idtxt}{ck}")
         self._banner_select()
         self._update_title()
         self.socket.set_chip(d.pins if d.package.upper().startswith("DIP") else 0, d.base)
@@ -1312,8 +1341,16 @@ class MainWindow(QMainWindow):
         if not d.is_logic:
             return
         self._ram_test = None
-        self._start(f"Testing {d.base}…", [Step("Logic test", ["-p", d.name, "-T"], allow_fail=True)],
-                    self._logic_done)
+        args = ["-p", d.name, "-T"]
+        merged = logicextra.merged_logicic(self.db.logicic)     # minipro's tests plus the extra ones
+        if merged:
+            args = ["--logicic", merged] + args
+        if d.source:
+            self.log(f"Using the {'your own' if d.source == 'user' else 'extra'} test for {d.base} "
+                     f"({'my-logic-tests.xml' if d.source == 'user' else 'shipped with this app'}).")
+        if d.untested:
+            self.log(f"Note: the {d.base} test is new and hasn't been checked on a real chip yet.")
+        self._start(f"Testing {d.base}…", [Step("Logic test", args, allow_fail=True)], self._logic_done)
 
     def _logic_done(self, ok, steps):
         out = steps[0].output
@@ -1332,7 +1369,16 @@ class MainWindow(QMainWindow):
             for f in findings:
                 self.log("   " + f)
         else:
-            self.status(f"{self.dev.base}: {'PASS' if passed else 'FAIL'}", "ok" if passed else "bad")
+            if self.dev.untested and not passed:
+                self.status(f"{self.dev.base}: FAIL. This test hasn't been checked on a real chip yet, "
+                            "so the test itself may be wrong", "bad")
+                self.log(f"   The {self.dev.base} test is untested. If this chip is known to work, the test "
+                         "is probably wrong: please report it on the project's Issues page.")
+            else:
+                self.status(f"{self.dev.base}: {'PASS' if passed else 'FAIL'}", "ok" if passed else "bad")
+                if self.dev.untested:
+                    self.log(f"   The {self.dev.base} test is new and untested. If this chip is known to be "
+                             "good, this PASS confirms the test: please report it on the project's Issues page.")
             bad = {int(pins[c]) if c < len(pins) else c + 1 for _, cells in rows for c, cell in enumerate(cells) if cell.endswith("-")}
         self.socket.bad_pins = {self.socket.socket_pin(p) for p in bad}
         self.socket.update()

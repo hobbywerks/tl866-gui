@@ -44,13 +44,18 @@ SN74151 and 74HC151 all find the 74151. *★ Recently used* at the top of the ma
 holds your last chips. Parts the TL866 can't handle (CPUs, UARTs, DRAM, analog chips) get a
 plain message saying so.
 
+Each chip has a short description, shown in the picker and next to the chip name in the main
+window: the organisation and kind of memory for memory chips ("32K × 8 EPROM",
+"256K × 16 flash memory"), and what the part does for logic ICs ("Quad 2-input NAND gate").
+Words search the descriptions too, so "nand" or "decade counter" finds logic chips by function.
+
 *Select IC › Detect 25-series SPI flash* reads an SPI flash chip's ID (8- or 16-pin) and selects
 it for you.
 
 *Tools › Chip list* shows every supported chip as a table you can filter and sort, by part,
-package, manufacturer, type, size or chip ID, with the chip's own entry from minipro's chip list
+description, package, manufacturer, type, size or chip ID, with the chip's own entry from minipro's chip list
 underneath. The Type box narrows it to one kind of chip: *Logic* lists the logic ICs with their
-pin count, supply and number of test steps. Double-click a row to select that chip.
+description, pin count, supply and number of test steps. Double-click a row to select that chip.
 
 ## Reading, verifying and blank checking
 
@@ -123,7 +128,18 @@ GALs use the **Fuses** tab: the fuse map is shown as JEDEC text with its checksu
 ## Testing chips and the programmer
 
 * **Test (logic)** (F7) runs the logic-IC test and shows a pass/fail grid. Failing pins are shown
-  in red and marked on the socket drawing.
+  in red and marked on the socket drawing. Family letters don't matter: 74LS00, 74HC00, SN7400N,
+  CD4013BE, HEF4094BP, MC14013B and 74HC4051 all find the right test.
+* **Extra logic tests:** the app adds 23 tests that minipro's list doesn't have: 7491, 7496,
+  74169, 74180, 74196, 74197, 74352, 74353, 74381, 74465, 74590, 74670, 74682, 74684, 4006,
+  4014, 4094, 4095, 4096, 4508, 40147, 40160 and 40194. Tests not yet checked on a real chip
+  are shown as *(untested)* (search for "untested" to list them); a FAIL on one of those may be
+  the test's fault, so please report it, and a PASS on a known-good chip too.
+* **Your own logic tests:** *Tools › My logic tests…* opens a file where you can add tests for
+  any DIP logic chip, in the same format as minipro's list. The file explains the format and has
+  an example; press *Reload* after editing. Write each test from the chip's datasheet and try it
+  on a chip you know is good. A test with the same name as a built-in one replaces it. minipro
+  itself isn't changed: for a logic test the app passes minipro a combined list.
 * **RAM test** works for static RAM: 6116/2016, 6264/5564, 62128, 62256/61256/43256, 628128 and
   628512. Select the RAM and press **Test**. It checks every address and data line at 5 V logic
   levels (never the programming voltage) and names a bad line, e.g. "A7 (chip pin 1) looks stuck
@@ -152,6 +168,9 @@ In `~/.local/share/tl866-gui/`:
 * `history.log`: every program and erase, with the result.
 * `osccal_log.csv`: every PIC OSCCAL and BG value read.
 * `infoic_osc.xml`: a private copy of the chip list used to read the PIC calibration word.
+
+`~/.config/tl866-gui/my-logic-tests.xml` holds your own logic tests (created the first time you
+open it from *Tools › My logic tests…*).
 
 ## Run from source
 

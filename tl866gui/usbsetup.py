@@ -90,13 +90,13 @@ class UsbSetupDialog(QDialog):
         self.polls = 0
         self.setWindowTitle("Allow access to the programmer")
         lay = QVBoxLayout(self)
-        who = f"the {model}" if model else "the programmer"
-        text = QLabel(
-            f"<p>Linux can see {who} on USB, but this app isn't allowed to open it yet. "
-            "A small USB rule fixes that. It is added once per computer and needs your password.</p>")
-        text.setWordWrap(True)
-        lay.addWidget(text)
+        self.text = QLabel()
+        self.text.setWordWrap(True)
+        lay.addWidget(self.text)
+        self.installed = False
+        self.shown_state = None
         row = QHBoxLayout()
+        row.setContentsMargins(0, 0, 0, 0)
         self.install_btn = QPushButton("Install the USB rule")
         self.install_btn.setDefault(True)
         self.install_btn.clicked.connect(self._install)
@@ -106,6 +106,7 @@ class UsbSetupDialog(QDialog):
         self.state = QLabel()
         self.state.setWordWrap(True)
         self.state.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Maximum)
+        self.state.hide()                        # shown once there is something to say
         lay.addWidget(self.state)
 
         self.manual_btn = QPushButton("Show how to do it by hand")
@@ -143,21 +144,57 @@ class UsbSetupDialog(QDialog):
         self.timer = QTimer(self)
         self.timer.setInterval(1000)
         self.timer.timeout.connect(self._poll)
+        self._show_state(*usb_state())
+        self.timer.start()                       # follows plugging in and out while it's open
         # resizable; starts 600 px wide and grows or shrinks to fit when the manual steps
         # are shown or hidden
         self.setMinimumWidth(420)
-        self.resize(600, self.sizeHint().height())
+        self.resize(600, 100)
+        self._fit()
+
+    def _show_state(self, st: str, model: str):
+        """The opening text, from what is on USB right now (before any install)."""
+        if (st, model) == self.shown_state:
+            return
+        self.shown_state = (st, model)
+        who = f"the {model}" if model else "the programmer"
+        rule = "A small USB rule fixes that. It is added once per computer and needs your password."
+        if st == "ok":
+            self.text.setText(f"<p><b>{who[0].upper() + who[1:]} is connected and this app can open it.</b> "
+                              "Nothing needs setting up.</p>")
+            self.install_btn.hide()
+        elif st == "no_access":
+            self.text.setText(f"<p>Linux can see {who} on USB, but this app isn't allowed to open it yet. "
+                              f"{rule}</p>")
+            self.install_btn.show()
+        elif st == "absent":
+            self.text.setText("<p>No programmer is plugged in. If this app couldn't open it before, the "
+                              "usual cause is a missing USB rule. The rule is added once per computer and "
+                              "needs your password.</p>")
+            self.install_btn.show()
+        else:
+            self.text.setText("<p>If this app can't open the programmer, a USB rule is probably missing. "
+                              "The rule is added once per computer and needs your password.</p>")
+            self.install_btn.show()
+        if self.isVisible() and not self.manual.isVisible():
+            self._fit()
 
     def _toggle_manual(self, show: bool | None = None):
         vis = not self.manual.isVisible() if show is None else show
         self.manual.setVisible(vis)
         self.manual_btn.setText("Hide the manual steps" if vis else "Show how to do it by hand")
-        w = self.width()
-        self.layout().activate()
-        self.resize(w, self.sizeHint().height() if not vis else max(self.height(), self.sizeHint().height()))
+        self._fit(grow_only=vis)
+
+    def _fit(self, grow_only: bool = False):
+        """Height to suit the current width (the wrapped text) and what is shown."""
+        lay = self.layout()
+        lay.activate()
+        h = lay.totalHeightForWidth(self.width()) if lay.hasHeightForWidth() else self.sizeHint().height()
+        self.resize(self.width(), max(self.height(), h) if grow_only else h)
 
     def _say(self, html: str):
         self.state.setText(html)
+        self.state.setVisible(bool(html))
 
     def _install(self):
         self.install_btn.setEnabled(False)
@@ -179,6 +216,7 @@ class UsbSetupDialog(QDialog):
     def _installed(self, code: int, _status):
         out = bytes(self.proc.readAll()).decode(errors="replace").strip()
         if code == 0:
+            self.installed = True
             self._say("<b>Rule installed.</b> Checking the programmer…")
             self.polls = 0
             self.timer.start()
@@ -202,8 +240,11 @@ class UsbSetupDialog(QDialog):
         self._toggle_manual(True)
 
     def _poll(self):
+        st, model = usb_state()
+        if not self.installed:
+            self._show_state(st, model)
+            return
         self.polls += 1
-        st, _m = usb_state()
         if st == "ok":
             self.timer.stop()
             self._say("<b>Done: the programmer is ready to use.</b>")

@@ -969,7 +969,7 @@ class MainWindow(QMainWindow):
             areas.append(("config", label, cfg_default, True))
         notes = [f"Buffer: {self.buf.loaded_from or 'typed in / blank'} · checksum 0x{self.buf.checksum():08X}",
                  "Each area is verified straight after it's written."]
-        if d.wide16:
+        if d.wide16 and d.is_uv_eprom:
             notes.append("16-bit EPROMs: 12.5 V VPP is the only TL866A step inside both the 27C4096's range "
                          "(12.5–13.0 V) and the 12.5 V ± 0.25 V of the 27C160, 27C322 and 27C400 used on adapters. "
                          "13.5 V is above the adapter chips' range.")
@@ -993,7 +993,7 @@ class MainWindow(QMainWindow):
         if d.type == 3:
             optlist.append(("protect", "Set the security fuse (stops the GAL being read back)", b("protect", False)))
         start = {}
-        if d.wide16:
+        if d.wide16 and d.is_uv_eprom:
             start["vpp"] = "12.5"     # 16-bit EPROMs (27C1024/2048/4096, 27C160 on an adapter) are 12.5 V parts
         for k in ("vpp", "vdd", "vcc", "pulse"):
             if saved.get("chosen_" + k):

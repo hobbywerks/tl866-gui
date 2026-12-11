@@ -87,9 +87,9 @@ class PartDialog(QDialog):
         self._from_chunk()
         self.resize(560, self.sizeHint().height())
 
-    # 16-bit parts: 40/42-pin EPROMs such as the 27C4096 (word-wide)
+    # 16-bit parts: 27C1024/2048/4096 EPROMs and x16 flash (word-wide)
     def _wide(self) -> bool:
-        return self.dev is not None and self.dev.pins >= 40
+        return self.dev is not None and self.dev.wide16
 
     def _browse(self, start_dir):
         d = os.path.dirname(self.path.text()) or start_dir

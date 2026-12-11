@@ -101,8 +101,9 @@ GALs use the **Fuses** tab: the fuse map is shown as JEDEC text with its checksu
 
 ## The buffer and files
 
-* The hex view zooms with Ctrl+mouse wheel. PICs are shown as 14-bit words, and 16-bit EPROMs
-  (27C1024, 27C2048, 27C4096, …) as 16-bit words with word addresses. The ASCII column shows any
+* The hex view zooms with Ctrl+mouse wheel. PICs are shown as 14-bit words, and 16-bit memory
+  (27C1024/2048/4096 EPROMs and x16 flash such as the 29F400 or 29LV160) as 16-bit words with
+  word addresses. The ASCII column shows any
   text, with readable runs in bold. *View › Wide rows when there's room* shows 32 or 64 bytes per row
   (16 or 32 words for 16-bit chips and PICs) when the window is wide enough, in blocks of 16 bytes;
   the normal view is 16 bytes (8 words) per row.
@@ -110,7 +111,7 @@ GALs use the **Fuses** tab: the fuse map is shown as JEDEC text with its checksu
   **Define block** (Ctrl+B), **Copy/Paste** hex (Ctrl+C / Ctrl+V) and **Block save as text**.
 * **File formats:** binary (`.bin`), Intel HEX and Motorola S-record (S19/S28/S37). GALs use
   JEDEC (`.jed`). A load summary says what went where and warns about data outside the chip.
-* **16-bit EPROMs:** when you open or save a HEX or S-record file, you're asked whether its
+* **16-bit chips:** when you open or save a HEX or S-record file, you're asked whether its
   addresses count bytes (most tools) or 16-bit words, and whether to swap the bytes in each word.
   The app suggests the likely answer from the file's highest address.
 * **Open part of a file / Save into part of a file** load a slice of a large image, or write the

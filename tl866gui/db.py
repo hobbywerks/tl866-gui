@@ -67,8 +67,13 @@ class Device:
 
     @property
     def wide16(self) -> bool:
-        """16-bit-wide EPROMs (40/42-pin 27C1024/2048/4096...): shown as 16-bit words."""
-        return self.is_uv_eprom and self.pins >= 40
+        """16-bit-wide parallel memory (27C1024/2048/4096 EPROMs, x16 flash such as 29F400/29LV160...):
+        shown and saved as 16-bit words. The chip database marks these with flag 0x01000000; that flag
+        is also set on PICs (handled as word_mode) and on 8-pin x16 serial EEPROMs, which stay bytes."""
+        b = self.base.upper()
+        if not (self.flags & 0x01000000) or self.is_pic or "PIC" in b or self.pins == 8 or "(X16)" in b:
+            return False
+        return re.search(r"(^|[A-Z])93(AA|LC|C|CS|LCS)\d", b) is None     # 14-pin x16 serial EEPROMs stay bytes
 
     @property
     def is_logic(self) -> bool:
@@ -84,7 +89,7 @@ class Device:
         b = self.base.upper()
         if re.search(r"(^|[A-Z])(28|29|39|49|24|25|93)[A-Z]*\d", b) and not re.search(r"(^|[A-Z])27", b):
             return False
-        return re.search(r"(^|[A-Z])27(C|LV|PC|HC|SF)?\d{2,}", b) is not None and self.type == 1
+        return re.search(r"(^|[A-Z])27(C|LV|PC|HC|SF|BV|LC|L|P)?\d{2,}", b) is not None and self.type == 1
 
     def size_text(self) -> str:
         if self.is_logic:

@@ -69,23 +69,34 @@ class SocketView(QWidget):
             p.setBrush(QBrush(QColor(200, 200, 200)))
             p.drawEllipse(QRectF(chip.center().x() - 4, cy0 - 4, 8, 8))  # notch
             p.setPen(QColor(230, 230, 230))
-            # the name runs along the chip, below the notch; shrink the font until it fits
-            # (an 8-pin chip is short), down to 5 pt
+            # the name goes below the notch, along the chip or across it, whichever allows the
+            # larger font (a short 8-pin chip is wider than it is long); never above 8 pt
             name = self.label[:18]
-            room = chip.height() - 14
+            along = (chip.height() - 14, chip.width() - 2)      # (text length room, line room)
+            across = (chip.width() - 6, chip.height() - 14)
+
+            def best(room):
+                size = 8.0
+                while size > 5:
+                    f = QFont(p.font())
+                    f.setPointSizeF(size)
+                    fm = QFontMetricsF(f)
+                    if fm.horizontalAdvance(name) <= room[0] and fm.height() <= room[1]:
+                        break
+                    size -= 0.5
+                return size
+            s_along, s_across = best(along), best(across)
             f = QFont(p.font())
-            size = f.pointSizeF() if f.pointSizeF() > 0 else 9.0
-            while size > 5:
-                f.setPointSizeF(size)
-                fm = QFontMetricsF(f)
-                if fm.horizontalAdvance(name) <= room and fm.height() <= chip.width():
-                    break
-                size -= 0.5
+            f.setPointSizeF(max(s_along, s_across))
             p.save()
             p.setFont(f)
             p.translate(chip.center().x(), chip.center().y() + 7)
-            p.rotate(90)
-            p.drawText(QRectF(-room / 2, -chip.width() / 2, room, chip.width()), Qt.AlignCenter, name)
+            if s_along >= s_across:
+                p.rotate(90)
+                room = along
+            else:
+                room = across
+            p.drawText(QRectF(-room[0] / 2, -room[1] / 2, room[0], room[1]), Qt.AlignCenter, name)
             p.restore()
         for i in range(20):
             for side in (0, 1):

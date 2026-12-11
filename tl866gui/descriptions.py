@@ -279,6 +279,31 @@ LOGIC = {
     "LM339": "Quad voltage comparator",
     "PC827,LTV827": "Dual optocoupler, phototransistor outputs",
     "906114": "Commodore 64 PLA (906114-01)",
+
+    # ---- extra tests shipped with this app (logic_extra.xml) --------------------------------
+    "7491": "8-bit serial-in, serial-out shift register",
+    "7496": "5-bit shift register, asynchronous preset and clear",
+    "74169": "Synchronous 4-bit up/down binary counter",
+    "74180": "9-bit odd/even parity generator/checker",
+    "74196": "Presettable decade counter (divide by 2 and 5)",
+    "74197": "Presettable 4-bit binary counter (divide by 2 and 8)",
+    "74352": "Dual 4-to-1 data selector/multiplexer, inverting",
+    "74353": "Dual 4-to-1 data selector/multiplexer, inverting, 3-state",
+    "74381": "4-bit arithmetic logic unit, 8 functions",
+    "74465": "Octal buffer, 3-state outputs (two active-low enables)",
+    "74590": "8-bit binary counter with output register, 3-state outputs",
+    "74670": "4 × 4-bit register file, 3-state outputs",
+    "74682": "8-bit magnitude comparator, P > Q and P = Q outputs (input pull-ups)",
+    "74684": "8-bit magnitude comparator, P > Q and P = Q outputs",
+    "4006": "18-stage static shift register (4 + 5 + 4 + 5 stages)",
+    "4014": "8-stage shift register, synchronous parallel load",
+    "4094": "8-stage shift-and-store bus register, 3-state outputs",
+    "4095": "J-K flip-flop, gated (3-input AND) J and K, set and reset",
+    "4096": "J-K flip-flop, gated J and K with inverting inputs, set and reset",
+    "4508": "Dual 4-bit latch with reset, 3-state outputs",
+    "40147": "10-to-4 line priority encoder (BCD outputs)",
+    "40160": "Synchronous decade counter, asynchronous reset",
+    "40194": "4-bit bidirectional universal shift register",
 }
 
 

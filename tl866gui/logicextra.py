@@ -17,6 +17,7 @@ from dataclasses import dataclass, field
 
 HERE = os.path.dirname(__file__)
 BUILTIN = os.path.join(HERE, "logic_extra.xml")
+UNTESTED = os.path.join(HERE, "logic_extra_untested.txt")     # app tests not yet run on a real chip
 USER_DIR = os.path.expanduser("~/.config/tl866-gui")
 USER_FILE = os.path.join(USER_DIR, "my-logic-tests.xml")
 CACHE_DIR = os.path.expanduser("~/.cache/tl866-gui")
@@ -129,11 +130,23 @@ def _read(path: str, source: str, res: LoadResult):
             res.ics.append(x)
 
 
+def untested_names() -> set:
+    try:
+        with open(UNTESTED, encoding="utf-8") as f:
+            return {ln.strip().upper() for ln in f if ln.strip() and not ln.lstrip().startswith("#")}
+    except OSError:
+        return set()
+
+
 def load() -> LoadResult:
     """User tests first, then the app's; a name appears once (the first wins)."""
     res = LoadResult()
     _read(USER_FILE, "user", res)
     _read(BUILTIN, "app", res)
+    untested = untested_names()
+    for x in res.ics:
+        if x.source == "app":
+            x.tested = x.name.upper() not in untested
     seen, out = set(), []
     for x in res.ics:
         if x.name.upper() not in seen:
@@ -145,7 +158,7 @@ def load() -> LoadResult:
 
 def stamp() -> tuple:
     st = []
-    for f in (USER_FILE, BUILTIN):
+    for f in (USER_FILE, BUILTIN, UNTESTED):
         try:
             s = os.stat(f)
             st.append((f, s.st_mtime_ns, s.st_size))

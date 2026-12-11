@@ -1,23 +1,22 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Extra logic IC tests shipped with TL866 Programmer, in the same format as minipro's
-  logicic.xml. They are added to minipro's own list; an entry here with the same name as one
-  of minipro's replaces it.
+  Extra logic IC tests shipped with TL866 Programmer. This file is in exactly the format of
+  minipro's logicic.xml, so finished tests can be sent to minipro as they are
+  (tools/export-for-minipro.sh prints the ones that have passed on a real chip).
+  The app adds these to minipro's list; an entry here with the same name as one of
+  minipro's replaces it.
 
   The test steps were generated from behavioural models written from the manufacturers'
   datasheets (pinout, truth table, clock edge).
 
-  tested="no"   the test has not yet been run on a real, known-good chip. The app says so,
-                and treats a FAIL as "the chip or the test may be wrong".
-  tested="yes"  the test has passed on a real chip. Change "no" to "yes" after a known-good
-                chip passes (tools/mark-tested.sh does this for you).
-
-  Report a chip that fails here but works in a circuit on the project's Issues page.
+  Kept elsewhere, so this file stays minipro's format:
+    descriptions          tl866gui/descriptions.py
+    not yet tested        tl866gui/logic_extra_untested.txt   (tools/mark-tested.sh)
 -->
 <logicic>
   <database type="LOGIC">
     <manufacturer name="Logic Ic">
-      <ic name="7491" tested="no" description="8-bit serial-in, serial-out shift register" type="5" voltage="5V" pins="14">
+      <ic name="7491" type="5" voltage="5V" pins="14">
         <vector id="00"> X X X X V X X X C G 1 1 X X </vector>
         <vector id="01"> X X X X V X X X C G 1 0 X X </vector>
         <vector id="02"> X X X X V X X X C G 0 1 X X </vector>
@@ -35,7 +34,7 @@
         <vector id="14"> X X X X V X X X C G 1 1 L H </vector>
         <vector id="15"> X X X X V X X X C G 1 1 H L </vector>
       </ic>
-      <ic name="7496" tested="no" description="5-bit shift register, asynchronous preset and clear" type="5" voltage="5V" pins="16">
+      <ic name="7496" type="5" voltage="5V" pins="16">
         <vector id="00"> 0 0 0 0 V 0 0 0 0 L L G L L L 0 </vector>
         <vector id="01"> 0 1 0 1 V 0 1 1 0 H L G H L H 1 </vector>
         <vector id="02"> 0 0 0 0 V 0 0 0 0 L L G L L L 0 </vector>
@@ -49,7 +48,7 @@
         <vector id="10"> C 0 0 0 V 0 0 0 1 L H G H L H 1 </vector>
         <vector id="11"> 0 0 0 0 V 0 0 0 0 L L G L L L 0 </vector>
       </ic>
-      <ic name="74169" tested="yes" description="Synchronous 4-bit up/down binary counter" type="5" voltage="5V" pins="16">
+      <ic name="74169" type="5" voltage="5V" pins="16">
         <vector id="00"> 1 C 1 0 1 1 1 G 0 1 H H L H H V </vector>
         <vector id="01"> 1 C 0 0 0 0 0 G 1 0 H H H L H V </vector>
         <vector id="02"> 1 C 0 0 0 0 0 G 1 0 H H H H L V </vector>
@@ -66,7 +65,7 @@
         <vector id="13"> 0 C 0 0 0 0 0 G 1 0 H H H L H V </vector>
         <vector id="14"> 0 0 0 0 0 0 0 G 1 0 H H H L H V </vector>
       </ic>
-      <ic name="74180" tested="no" description="9-bit odd/even parity generator/checker" type="5" voltage="5V" pins="14">
+      <ic name="74180" type="5" voltage="5V" pins="14">
         <vector id="00"> 0 0 1 0 H L G 0 0 0 0 0 0 V </vector>
         <vector id="01"> 0 0 0 1 L H G 0 0 0 0 0 0 V </vector>
         <vector id="02"> 0 0 1 1 L L G 0 0 0 0 0 0 V </vector>
@@ -108,7 +107,7 @@
         <vector id="38"> 0 0 1 1 L L G 0 0 0 0 1 0 V </vector>
         <vector id="39"> 0 0 0 0 H H G 0 0 0 0 1 0 V </vector>
       </ic>
-      <ic name="74196" tested="no" description="Presettable decade counter (divide by 2 and 5)" type="5" voltage="5V" pins="14">
+      <ic name="74196" type="5" voltage="5V" pins="14">
         <vector id="00"> 1 L 0 0 L 0 G 0 L 0 0 L 0 V </vector>
         <vector id="01"> 1 L 0 0 H 0 G C L 0 0 L 1 V </vector>
         <vector id="02"> 1 L 0 0 L 0 G C L 0 0 L 1 V </vector>
@@ -125,7 +124,7 @@
         <vector id="13"> 1 H 0 0 H 0 G C L 0 0 L 1 V </vector>
         <vector id="14"> 1 L 0 0 L 0 G 0 L 0 0 L 0 V </vector>
       </ic>
-      <ic name="74197" tested="no" description="Presettable 4-bit binary counter (divide by 2 and 8)" type="5" voltage="5V" pins="14">
+      <ic name="74197" type="5" voltage="5V" pins="14">
         <vector id="00"> 1 L 0 0 L 0 G 0 L 0 0 L 0 V </vector>
         <vector id="01"> 1 L 0 0 H 0 G C L 0 0 L 1 V </vector>
         <vector id="02"> 1 L 0 0 L 0 G C L 0 0 L 1 V </vector>
@@ -145,7 +144,7 @@
         <vector id="16"> 1 H 0 0 H 0 G C L 0 0 L 1 V </vector>
         <vector id="17"> 1 L 0 0 L 0 G 0 L 0 0 L 0 V </vector>
       </ic>
-      <ic name="74352" tested="no" description="Dual 4-to-1 data selector/multiplexer, inverting" type="5" voltage="5V" pins="16">
+      <ic name="74352" type="5" voltage="5V" pins="16">
         <vector id="00"> 0 0 0 0 0 1 L G H 0 0 0 0 0 0 V </vector>
         <vector id="01"> 1 0 0 0 0 1 H G H 0 0 0 0 0 0 V </vector>
         <vector id="02"> 0 0 0 0 0 1 L G H 0 0 0 0 0 1 V </vector>
@@ -195,7 +194,7 @@
         <vector id="46"> 1 1 1 0 1 0 H G H 1 0 1 0 1 0 V </vector>
         <vector id="47"> 0 1 1 0 1 0 L G H 1 0 1 0 1 1 V </vector>
       </ic>
-      <ic name="74353" tested="no" description="Dual 4-to-1 data selector/multiplexer, inverting, 3-state" type="5" voltage="5V" pins="16">
+      <ic name="74353" type="5" voltage="5V" pins="16">
         <vector id="00"> 0 0 0 0 0 1 L G H 0 0 0 0 0 0 V </vector>
         <vector id="01"> 1 0 0 0 0 1 Z G H 0 0 0 0 0 0 V </vector>
         <vector id="02"> 0 0 0 0 0 1 L G Z 0 0 0 0 0 1 V </vector>
@@ -245,7 +244,7 @@
         <vector id="46"> 1 1 1 0 1 0 Z G H 1 0 1 0 1 0 V </vector>
         <vector id="47"> 0 1 1 0 1 0 L G Z 1 0 1 0 1 1 V </vector>
       </ic>
-      <ic name="74381" tested="no" description="4-bit arithmetic logic unit, 8 functions" type="5" voltage="5V" pins="20">
+      <ic name="74381" type="5" voltage="5V" pins="20">
         <vector id="00"> 0 0 0 0 0 0 0 L L G L L X X 0 0 0 0 0 V </vector>
         <vector id="01"> 0 1 1 1 0 0 0 L L G L L X X 0 0 0 0 1 V </vector>
         <vector id="02"> 0 1 1 1 0 0 0 L L G L L X X 1 0 0 0 1 V </vector>
@@ -303,7 +302,7 @@
         <vector id="54"> 1 1 0 0 1 1 1 H H G H H X X 1 0 0 1 1 V </vector>
         <vector id="55"> 1 0 0 1 1 1 1 H H G H H X X 0 0 1 1 0 V </vector>
       </ic>
-      <ic name="74465" tested="no" description="Octal buffer, 3-state outputs (two active-low enables)" type="5" voltage="5V" pins="20">
+      <ic name="74465" type="5" voltage="5V" pins="20">
         <vector id="00"> 0 0 L 0 L 0 L 0 L G L 0 L 0 L 0 L 0 0 V </vector>
         <vector id="01"> 1 0 Z 0 Z 0 Z 0 Z G Z 0 Z 0 Z 0 Z 0 0 V </vector>
         <vector id="02"> 0 0 Z 0 Z 0 Z 0 Z G Z 0 Z 0 Z 0 Z 0 1 V </vector>
@@ -329,7 +328,7 @@
         <vector id="22"> 1 0 Z 0 Z 0 Z 0 Z G Z 0 Z 0 Z 0 Z 1 0 V </vector>
         <vector id="23"> 0 0 Z 0 Z 0 Z 0 Z G Z 0 Z 0 Z 0 Z 1 1 V </vector>
       </ic>
-      <ic name="74590" tested="no" description="8-bit binary counter with output register, 3-state outputs" type="5" voltage="5V" pins="16">
+      <ic name="74590" type="5" voltage="5V" pins="16">
         <vector id="00"> X X X X X X X G X 0 0 0 0 0 X V </vector>
         <vector id="01"> L L L L L L L G X 1 0 0 C 0 L V </vector>
         <vector id="02"> L L L L L L L G X 1 C 0 0 0 L V </vector>
@@ -353,7 +352,7 @@
         <vector id="20"> L L H L L L L G X 0 0 0 0 0 L V </vector>
         <vector id="21"> L L L L L L L G X 1 0 0 C 0 L V </vector>
       </ic>
-      <ic name="74670" tested="no" description="4 × 4-bit register file, 3-state outputs" type="5" voltage="5V" pins="16">
+      <ic name="74670" type="5" voltage="5V" pins="16">
         <vector id="00"> 0 1 0 0 0 Z Z G Z Z 1 0 0 0 1 V </vector>
         <vector id="01"> 1 0 1 0 0 Z Z G Z Z 1 1 0 0 0 V </vector>
         <vector id="02"> 1 0 1 0 0 Z Z G Z Z 1 0 0 1 0 V </vector>
@@ -371,7 +370,7 @@
         <vector id="14"> 0 0 0 0 1 H L G H L 0 1 0 0 0 V </vector>
         <vector id="15"> 0 0 0 1 1 Z Z G Z Z 1 1 0 0 0 V </vector>
       </ic>
-      <ic name="74682" tested="no" description="8-bit magnitude comparator, P > Q and P = Q outputs (input pull-ups)" type="5" voltage="5V" pins="20">
+      <ic name="74682" type="5" voltage="5V" pins="20">
         <vector id="00"> H 0 0 0 0 0 0 0 0 G 0 0 0 0 0 0 0 0 L V </vector>
         <vector id="01"> L 1 0 0 0 0 0 0 0 G 0 0 0 0 0 0 0 0 H V </vector>
         <vector id="02"> H 0 1 0 0 0 0 0 0 G 0 0 0 0 0 0 0 0 H V </vector>
@@ -385,7 +384,7 @@
         <vector id="10"> L 1 0 1 1 1 1 1 1 G 1 1 1 1 1 1 1 1 H V </vector>
         <vector id="11"> H 0 0 0 0 1 1 1 1 G 1 1 1 1 0 0 0 0 L V </vector>
       </ic>
-      <ic name="74684" tested="no" description="8-bit magnitude comparator, P > Q and P = Q outputs" type="5" voltage="5V" pins="20">
+      <ic name="74684" type="5" voltage="5V" pins="20">
         <vector id="00"> H 0 0 0 0 0 0 0 0 G 0 0 0 0 0 0 0 0 L V </vector>
         <vector id="01"> L 1 0 0 0 0 0 0 0 G 0 0 0 0 0 0 0 0 H V </vector>
         <vector id="02"> H 0 1 0 0 0 0 0 0 G 0 0 0 0 0 0 0 0 H V </vector>
@@ -399,7 +398,7 @@
         <vector id="10"> L 1 0 1 1 1 1 1 1 G 1 1 1 1 1 1 1 1 H V </vector>
         <vector id="11"> H 0 0 0 0 1 1 1 1 G 1 1 1 1 0 0 0 0 L V </vector>
       </ic>
-      <ic name="4006" tested="no" description="18-stage static shift register (4 + 5 + 4 + 5 stages)" type="5" voltage="5V" pins="14">
+      <ic name="4006" type="5" voltage="5V" pins="14">
         <vector id="00"> 1 X C 0 1 1 G X X X X X X V </vector>
         <vector id="01"> 0 X C 1 1 0 G X X X X X X V </vector>
         <vector id="02"> 1 X C 1 0 0 G X X X X X X V </vector>
@@ -413,7 +412,7 @@
         <vector id="10"> 1 X C 1 0 1 G H L L L H L V </vector>
         <vector id="11"> 0 X C 0 0 0 G L H H L L H V </vector>
       </ic>
-      <ic name="4014" tested="no" description="8-stage shift register, synchronous parallel load" type="5" voltage="5V" pins="16">
+      <ic name="4014" type="5" voltage="5V" pins="16">
         <vector id="00"> 0 L L 1 1 0 1 G 1 C 0 H 0 0 1 V </vector>
         <vector id="01"> 1 L L 0 0 1 0 G 1 0 1 H 1 1 0 V </vector>
         <vector id="02"> 0 L H 0 0 0 0 G 0 C 1 L 0 0 0 V </vector>
@@ -432,7 +431,7 @@
         <vector id="15"> 1 H H 1 1 1 1 G 0 C 0 H 1 1 1 V </vector>
         <vector id="16"> 1 H H 1 1 1 1 G 0 C 0 H 1 1 1 V </vector>
       </ic>
-      <ic name="4094" tested="yes" description="8-stage shift-and-store bus register, 3-state outputs" type="5" voltage="5V" pins="16">
+      <ic name="4094" type="5" voltage="5V" pins="16">
         <vector id="00"> 1 1 C H X X X G X X X X X X 1 V </vector>
         <vector id="01"> 1 0 C L H X X G X X X X X X 1 V </vector>
         <vector id="02"> 1 1 C H L H X G X X X X X X 1 V </vector>
@@ -459,7 +458,7 @@
         <vector id="23"> 1 0 C L L L L G L L L H L H 1 V </vector>
         <vector id="24"> 1 0 C L L L L G H H H L H L 1 V </vector>
       </ic>
-      <ic name="4095" tested="no" description="J-K flip-flop, gated (3-input AND) J and K, set and reset" type="5" voltage="5V" pins="14">
+      <ic name="4095" type="5" voltage="5V" pins="14">
         <vector id="00"> X 1 0 0 0 H G L 0 0 0 0 0 V </vector>
         <vector id="01"> X 0 0 0 0 L G H 0 0 0 0 1 V </vector>
         <vector id="02"> X 1 0 0 0 H G L 0 0 0 0 0 V </vector>
@@ -485,7 +484,7 @@
         <vector id="22"> X 0 0 0 0 L G H 0 0 0 0 1 V </vector>
         <vector id="23"> X 0 0 0 0 L G H 1 0 1 C 0 V </vector>
       </ic>
-      <ic name="4096" tested="no" description="J-K flip-flop, gated J and K with inverting inputs, set and reset" type="5" voltage="5V" pins="14">
+      <ic name="4096" type="5" voltage="5V" pins="14">
         <vector id="00"> X 1 0 0 0 H G L 0 0 0 0 0 V </vector>
         <vector id="01"> X 0 0 0 0 L G H 0 0 0 0 1 V </vector>
         <vector id="02"> X 1 0 0 0 H G L 0 0 0 0 0 V </vector>
@@ -511,7 +510,7 @@
         <vector id="22"> X 0 0 0 0 L G H 0 0 0 0 1 V </vector>
         <vector id="23"> X 0 0 0 1 L G H 1 0 1 C 0 V </vector>
       </ic>
-      <ic name="4508" tested="no" description="Dual 4-bit latch with reset, 3-state outputs" type="5" voltage="5V" pins="24">
+      <ic name="4508" type="5" voltage="5V" pins="24">
         <vector id="00"> 1 0 0 0 L 0 L 0 L 0 L G 1 0 0 0 L 0 L 0 L 0 L V </vector>
         <vector id="01"> 0 1 0 0 L 1 H 0 L 1 H G 0 1 0 1 H 0 L 1 H 0 L V </vector>
         <vector id="02"> 0 0 0 1 L 0 H 1 L 0 H G 0 0 0 0 H 1 L 0 H 1 L V </vector>
@@ -521,7 +520,7 @@
         <vector id="06"> 1 0 0 0 L 1 L 1 L 0 L G 0 1 0 1 H 0 L 0 L 1 H V </vector>
         <vector id="07"> 0 1 0 0 L 1 H 1 H 0 L G 1 1 0 1 L 0 L 0 L 1 L V </vector>
       </ic>
-      <ic name="40147" tested="no" description="10-to-4 line priority encoder (BCD outputs)" type="5" voltage="5V" pins="16">
+      <ic name="40147" type="5" voltage="5V" pins="16">
         <vector id="00"> 0 0 0 0 0 L L G L 0 0 0 0 L 1 V </vector>
         <vector id="01"> 0 0 0 0 0 L L G H 0 1 0 0 L 0 V </vector>
         <vector id="02"> 0 0 0 0 0 L H G L 0 0 1 0 L 0 V </vector>
@@ -538,7 +537,7 @@
         <vector id="13"> 1 1 0 0 0 H L G H 0 0 0 0 L 0 V </vector>
         <vector id="14"> 0 0 0 0 0 L L G H 1 0 0 0 H 1 V </vector>
       </ic>
-      <ic name="40160" tested="no" description="Synchronous decade counter, asynchronous reset" type="5" voltage="5V" pins="16">
+      <ic name="40160" type="5" voltage="5V" pins="16">
         <vector id="00"> 0 0 0 0 0 0 1 G 1 1 L L L L L V </vector>
         <vector id="01"> 1 C 0 0 0 0 1 G 1 1 L L L H L V </vector>
         <vector id="02"> 1 C 0 0 0 0 1 G 1 1 L L H L L V </vector>
@@ -559,7 +558,7 @@
         <vector id="17"> 1 C 0 0 0 0 1 G 1 1 L L L L L V </vector>
         <vector id="18"> 0 0 0 0 0 0 1 G 1 1 L L L L L V </vector>
       </ic>
-      <ic name="40194" tested="no" description="4-bit bidirectional universal shift register" type="5" voltage="5V" pins="16">
+      <ic name="40194" type="5" voltage="5V" pins="16">
         <vector id="00"> 0 0 0 0 0 0 0 G 0 0 0 L L L L V </vector>
         <vector id="01"> 1 0 1 1 0 1 0 G 1 1 C H L H H V </vector>
         <vector id="02"> 1 0 0 0 0 0 0 G 0 0 C H L H H V </vector>

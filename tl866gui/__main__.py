@@ -19,6 +19,10 @@ def main():
     app.setDesktopFileName("io.github.hobbywerks.tl866-gui" if in_flatpak else "tl866-gui")
     app.setApplicationDisplayName("TL866 Programmer")
     app.setWindowIcon(QIcon(os.path.join(os.path.dirname(__file__), "icon.svg")))
+    from .singleinstance import SingleInstance
+    single = SingleInstance()
+    if single.already_running():
+        return 0          # the running copy has been brought to the front
     share = find_share_dir()
     if not share:
         QMessageBox.critical(None, "tl866-gui", "minipro's chip list (infoic.xml) wasn't found.\n\n"
@@ -27,6 +31,7 @@ def main():
     db = Database(share)
     from .mainwindow import MainWindow
     w = MainWindow(db)
+    single.listen(w)
     w.show()
     return app.exec()
 

@@ -40,8 +40,10 @@ class SocketView(QWidget):
         text = pal.color(QPalette.WindowText)
         w, h = self.width(), self.height()
         top = 28
-        pitch = max(4.0, min(12.0, (h - top - 30) / 20))
-        sw = min(w - 20, pitch * 9)
+        # as big as the panel allows: limited by height (20 rows, room below for a 2-line
+        # caption) and by width (9 pitches across), up to 20 px per row
+        pitch = max(4.0, min(20.0, (h - top - 44) / 20, (w - 20) / 9))
+        sw = pitch * 9
         x0 = (w - sw) / 2
         body = QRectF(x0, top, sw, pitch * 20 + 8)
         p.setPen(QPen(text, 1.2))
@@ -60,6 +62,7 @@ class SocketView(QWidget):
         colx = (x0 + pitch * 1.2, x0 + sw - pitch * 1.2)
         half = self.chip_pins // 2
         # chip body
+        name_below = False
         if self.chip_pins:
             cy0 = top + 4
             chip = QRectF(colx[0] + hole, cy0, colx[1] - colx[0] - 2 * hole, pitch * half)
@@ -70,13 +73,15 @@ class SocketView(QWidget):
             p.drawEllipse(QRectF(chip.center().x() - 4, cy0 - 4, 8, 8))  # notch
             p.setPen(QColor(230, 230, 230))
             # the name goes below the notch, along the chip or across it, whichever allows the
-            # larger font (a short 8-pin chip is wider than it is long); never above 8 pt
+            # larger font (a short 8-pin chip is wider than it is long)
             name = self.label[:18]
             along = (chip.height() - 14, chip.width() - 2)      # (text length room, line room)
             across = (chip.width() - 6, chip.height() - 14)
 
+            top_size = max(8.0, min(12.0, pitch * 0.7))     # grows with the drawing
+
             def best(room):
-                size = 8.0
+                size = top_size
                 while size > 5:
                     f = QFont(p.font())
                     f.setPointSizeF(size)
@@ -86,12 +91,14 @@ class SocketView(QWidget):
                     size -= 0.5
                 return size
             s_along, s_across = best(along), best(across)
+            name_below = max(s_along, s_across) < 7       # too small to read: caption instead
+        if self.chip_pins and not name_below:
             f = QFont(p.font())
             f.setPointSizeF(max(s_along, s_across))
             p.save()
             p.setFont(f)
             p.translate(chip.center().x(), chip.center().y() + 7)
-            if s_along >= s_across:
+            if s_along > s_across:
                 p.rotate(90)
                 room = along
             else:
@@ -109,8 +116,10 @@ class SocketView(QWidget):
                 p.drawRect(QRectF(cx - hole / 2, cy - hole / 2, hole, hole))
         if self.chip_pins:
             p.setPen(text)
-            p.drawText(QRectF(0, body.bottom() + 4, w, 16), Qt.AlignHCenter,
-                       f"{self.chip_pins}-pin: pin 1 at top left")
+            cap = f"{self.chip_pins}-pin: pin 1 at top left"
+            if name_below and self.label:
+                cap = f"{self.label[:18]}\n{cap}"
+            p.drawText(QRectF(0, body.bottom() + 4, w, 32), Qt.AlignHCenter, cap)
         p.end()
 
 

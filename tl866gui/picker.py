@@ -62,6 +62,19 @@ RECENT = "★ Recently used"
 TYPES = [("ALL", None), ("ROM/FLASH/NVRAM", 1), ("MCU/MPU", 2), ("PLD/GAL/CPLD", 3), ("SRAM/NVRAM", 4), ("Logic IC", 5)]
 
 
+def _logic_order(d):
+    """Catalogue order: 4000-series CMOS by number (4000 … 4599, 40100 …), then 74-series by
+    the number after "74" (7400, 7401 … 7497, 74107 …), then anything else by name."""
+    first = d.base.split(",")[0].split("@")[0].upper()
+    m = re.fullmatch(r"74(\d+)", first)
+    if m:
+        return (1, int(m.group(1)), first)
+    m = re.fullmatch(r"4\d{3,4}", first)
+    if m:
+        return (0, int(first), first)
+    return (2, 0, first)
+
+
 class LogoBox(QFrame):
     """Shows a maker's logo scaled to fill the box (aspect ratio kept), or its name."""
 
@@ -221,7 +234,7 @@ class ChipPicker(QDialog):
             # list the logic chips in part-number order so they appear in their place
             for m, devs in groups.items():
                 if m != RECENT and devs and all(d.is_logic for d in devs):
-                    devs.sort(key=lambda d: d.base.upper())
+                    devs.sort(key=_logic_order)
         self.groups = groups
         # makers alphabetical (Recent first); pick the maker of the best match
         names = sorted((m for m in groups if m != RECENT), key=str.casefold)

@@ -157,13 +157,13 @@ class MainWindow(QMainWindow):
         side = QWidget()
         sl = QVBoxLayout(side)
         sl.setContentsMargins(0, 0, 0, 0)
-        self.osc_box = QGroupBox("PIC factory calibration")
-        ol = QVBoxLayout(self.osc_box)
+        # one line above the socket; the details are on the Config tab
         self.osc_label = QLabel()
         self.osc_label.setWordWrap(True)
-        self.osc_label.setTextInteractionFlags(Qt.TextSelectableByMouse)
-        ol.addWidget(self.osc_label)
-        sl.addWidget(self.osc_box)
+        self.osc_label.setAlignment(Qt.AlignHCenter)
+        self.osc_box = self.osc_label
+        sl.addWidget(self.osc_label)
+        self.osc_cfg_label = None
         self.socket = SocketView()
         sl.addWidget(self.socket, 1)
         side_scroll = QScrollArea()
@@ -467,6 +467,12 @@ class MainWindow(QMainWindow):
             if w:
                 w.deleteLater()
         d, vals = self.dev, self.buf.config
+        self.osc_cfg_label = None
+        if d and self.buf.osccal:
+            self.osc_cfg_label = QLabel()
+            self.osc_cfg_label.setWordWrap(True)
+            self.osc_cfg_label.setTextInteractionFlags(Qt.TextSelectableByMouse)
+            self.cfg_layout.addWidget(self.osc_cfg_label)
         if not d or not vals:
             return
         ed = ConfigEditor(d, self.db.config_for(d), vals)
@@ -490,23 +496,25 @@ class MainWindow(QMainWindow):
         self.osc_box.show()
         w = self.buf.osccal_word()
         n = len(self.buf.code) // 2 - 1
+        detail = getattr(self, "osc_cfg_label", None)
         if not self.buf.from_chip:
-            # kept short: the socket drawing below needs the height
-            self.osc_label.setText(f"Calibration word at 0x{n:03X}.<br>Read the chip to see it.")
-            self.osc_box.setToolTip(f"The last code word (0x{n:03X}) holds the factory oscillator "
-                                    "calibration. Read the chip to see it; it's highlighted in the code grid.")
+            self.osc_label.setText("OSCCAL: not read yet")
+            self.osc_label.setToolTip("Factory oscillator calibration: details on the Config tab.")
+            if detail:
+                detail.setText(f"<b>PIC factory oscillator calibration</b><br>The last code word "
+                               f"(0x{n:03X}) holds it. Read the chip to see it; it's highlighted in the "
+                               "code grid.")
             return
         txt, lvl = decode_osccal(w)
-        bg = ""
-        cw = self.buf.config.get("word1")
-        cfg = self.db.config_for(self.dev)
-        if cw is not None and cfg and cfg.bg_mask:
-            bg = f"<br>BG1:BG0 = <b>{(cw >> 13) & 1}{(cw >> 12) & 1}</b>"
         color = "#3a3" if lvl == "ok" else "#c33"
         short = (f"0x{w & 0xFF:02X}" if lvl == "ok" else
-                 "blank (erased)" if w in (0x3FFF, 0x0FFF) else "not a calibration value")
-        self.osc_label.setText(f"Word 0x{n:03X} = <b style='color:{color}'>{short}</b>{bg}")
-        self.osc_box.setToolTip(f"Address 0x{n:03X}: {txt}\nSaved to the calibration log (Tools menu).")
+                 "erased!" if w in (0x3FFF, 0x0FFF) else "not valid!")
+        self.osc_label.setText(f"OSCCAL <b style='color:{color}'>{short}</b> (Config tab)")
+        self.osc_label.setToolTip(f"Address 0x{n:03X}: {txt}")
+        if detail:                                   # (the band-gap bits are in the settings below)
+            detail.setText(f"<b>PIC factory oscillator calibration</b><br>Address 0x{n:03X}: "
+                           f"<b style='color:{color}'>{txt}</b>"
+                           "<br><small>Saved to the calibration log (Tools menu).</small>")
 
     def _log_osccal(self):
         w = self.buf.osccal_word()

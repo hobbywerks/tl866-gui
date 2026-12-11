@@ -111,7 +111,7 @@ class UsbSetupDialog(QDialog):
         self.manual_btn = QPushButton("Show how to do it by hand")
         self.manual_btn.setFlat(True)
         self.manual_btn.setStyleSheet("text-align: left; text-decoration: underline;")
-        self.manual_btn.clicked.connect(self._toggle_manual)
+        self.manual_btn.clicked.connect(lambda: self._toggle_manual())
         lay.addWidget(self.manual_btn)
         self.manual = QWidget()
         ml = QVBoxLayout(self.manual)

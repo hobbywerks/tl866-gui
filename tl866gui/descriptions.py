@@ -371,9 +371,7 @@ def _count(n: int) -> str:
 def describe(dev) -> str:
     if dev.is_logic:
         d = getattr(dev, "desc", "") or logic_description(dev.base)
-        if getattr(dev, "source", "") == "user":
-            d = (d + " " if d else "") + "(your own test)"
-        elif getattr(dev, "untested", False):
+        if getattr(dev, "untested", False):
             d = (d + " " if d else "") + "(untested)"
         return d
     return memory_description(dev)

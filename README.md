@@ -135,11 +135,8 @@ GALs use the **Fuses** tab: the fuse map is shown as JEDEC text with its checksu
   4014, 4094, 4095, 4096, 4508, 40147, 40160 and 40194. Tests not yet checked on a real chip
   are shown as *(untested)* (search for "untested" to list them); a FAIL on one of those may be
   the test's fault, so please report it, and a PASS on a known-good chip too.
-* **Your own logic tests:** *Tools › My logic tests…* opens a file where you can add tests for
-  any DIP logic chip, in the same format as minipro's list. The file explains the format and has
-  an example; press *Reload* after editing. Write each test from the chip's datasheet and try it
-  on a chip you know is good. A test with the same name as a built-in one replaces it. minipro
-  itself isn't changed: for a logic test the app passes minipro a combined list.
+* **Missing a logic chip?** Suggest it on the project's Issues page, with the part number and a
+  link to its datasheet. New tests are added as *(untested)* until a real chip has passed them.
 * **RAM test** works for static RAM: 6116/2016, 6264/5564, 62128, 62256/61256/43256, 628128 and
   628512. Select the RAM and press **Test**. It checks every address and data line at 5 V logic
   levels (never the programming voltage) and names a bad line, e.g. "A7 (chip pin 1) looks stuck
@@ -168,9 +165,6 @@ In `~/.local/share/tl866-gui/`:
 * `history.log`: every program and erase, with the result.
 * `osccal_log.csv`: every PIC OSCCAL and BG value read.
 * `infoic_osc.xml`: a private copy of the chip list used to read the PIC calibration word.
-
-`~/.config/tl866-gui/my-logic-tests.xml` holds your own logic tests (created the first time you
-open it from *Tools › My logic tests…*).
 
 ## Run from source
 

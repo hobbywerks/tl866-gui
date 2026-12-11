@@ -16,7 +16,7 @@ from dataclasses import dataclass, field
 
 CACHE_DIR = os.path.expanduser("~/.cache/tl866-gui")
 DATA_DIR = os.path.expanduser("~/.local/share/tl866-gui")
-CACHE_VERSION = 9
+CACHE_VERSION = 10
 
 TYPE_NAMES = {1: "Memory", 2: "MCU", 3: "PLD/GAL", 4: "SRAM/NVRAM", 5: "Logic"}
 
@@ -52,7 +52,7 @@ class Device:
     vectors: list = field(default_factory=list)  # logic ICs only
     voltage: str = ""                            # logic ICs only
     desc: str = ""                               # description given in an extra logic test file
-    source: str = ""                             # "", or "app"/"user" for extra logic tests
+    source: str = ""                             # "", or "app" for the extra logic tests
     untested: bool = False                       # extra logic test not yet run on a real chip
 
     @property

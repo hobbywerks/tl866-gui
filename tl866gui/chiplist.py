@@ -95,9 +95,11 @@ class _XmlIndex:
     """Finds one chip's entry in the XML files without parsing all 10 MB."""
 
     def __init__(self, infoic: str, logicic: str):
-        self.files = {"infoic": infoic, "logicic": logicic}
+        from . import logicextra
+        self.files = {"infoic": infoic, "logicic": logicic,
+                      "app": logicextra.BUILTIN}
         self.text: dict[str, str] = {}
-        self.where: dict[str, tuple[str, int]] = {}
+        self.where: dict[str, dict[str, int]] = {}
 
     def _load(self, key: str):
         if key in self.text:
@@ -114,17 +116,20 @@ class _XmlIndex:
         else:
             lo, hi = 0, len(txt)
         self.text[key] = txt
+        idx = self.where[key] = {}
         for m in re.finditer(r'<ic\s+name="([^"]*)"', txt[lo:hi]):
             for n in m.group(1).split(","):
-                self.where.setdefault(n.strip(), (key, lo + m.start()))
+                idx.setdefault(n.strip(), lo + m.start())
 
     def entry(self, dev: Device) -> tuple[str, str]:
-        key = "logicic" if dev.is_logic else "infoic"
+        key = dev.source if dev.source == "app" else "logicic" if dev.is_logic else "infoic"
         self._load(key)
-        hit = self.where.get(dev.name) or self.where.get(dev.base)
-        if not hit:
+        start = self.where[key].get(dev.name)
+        if start is None:
+            start = self.where[key].get(dev.base)
+        if start is None:
             return "", self.files[key]
-        k, start = hit
+        k = key
         txt = self.text[k]
         close = txt.find("</ic>", start)
         selfclose = txt.find("/>", start)
@@ -259,7 +264,8 @@ class ChipListDialog(QDialog):
             self.raw_label.clear()
             return
         block, path = self.xml.entry(d)
-        self.raw_label.setText(f"<b>{d.name}</b>: its entry in {os.path.basename(path)}")
+        where = " (extra tests shipped with this app)" if d.source == "app" else ""
+        self.raw_label.setText(f"<b>{d.name}</b>: its entry in {os.path.basename(path)}{where}")
         self.raw.setPlainText(block or "(entry not found)")
 
     def _select(self):

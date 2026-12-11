@@ -130,9 +130,11 @@ GALs use the **Fuses** tab: the fuse map is shown as JEDEC text with its checksu
 * **Test (logic)** (F7) runs the logic-IC test and shows a pass/fail grid. Failing pins are shown
   in red and marked on the socket drawing. Family letters don't matter: 74LS00, 74HC00, SN7400N,
   CD4013BE, HEF4094BP, MC14013B and 74HC4051 all find the right test.
-* **Extra logic tests:** the app adds 23 tests that minipro's list doesn't have: 7491, 7496,
-  74169, 74180, 74196, 74197, 74352, 74353, 74381, 74465, 74590, 74670, 74682, 74684, 4006,
-  4014, 4094, 4095, 4096, 4508, 40147, 40160 and 40194. Tests not yet checked on a real chip
+* **Extra logic tests:** the app adds tests for 23 logic chip types that minipro's list doesn't
+  have: 7491, 7496, 74169, 74180, 74196, 74197, 74352, 74353, 74381, 74465, 74590, 74670, 74682,
+  74684, 4006, 4014, 4094, 4095, 4096, 4508, 40147, 40160 and 40194. Each test is for the part
+  number, so it covers every maker and 5 V family of that part (e.g. 74LS169 and 74HC169, or
+  CD4094BE and HEF4094BP), as minipro's own tests do. Tests not yet checked on a real chip
   are shown as *(untested)* (search for "untested" to list them); a FAIL on one of those may be
   the test's fault, so please report it, and a PASS on a known-good chip too.
 * **Missing a logic chip?** Suggest it on the project's Issues page, with the part number and a

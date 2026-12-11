@@ -216,6 +216,12 @@ class ChipPicker(QDialog):
                 groups[RECENT] = rec
         for d in ranked:
             groups.setdefault(d.maker, []).append(d)
+        if not q:
+            # the extra logic tests come first in the database (so they replace minipro's);
+            # list the logic chips in part-number order so they appear in their place
+            for m, devs in groups.items():
+                if m != RECENT and devs and all(d.is_logic for d in devs):
+                    devs.sort(key=lambda d: d.base.upper())
         self.groups = groups
         # makers alphabetical (Recent first); pick the maker of the best match
         names = sorted((m for m in groups if m != RECENT), key=str.casefold)

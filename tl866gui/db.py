@@ -304,12 +304,12 @@ UNSUPPORTED_HINTS = {
 
 
 def normalise(q: str) -> str:
-    """74LS151, SN74151N, 74HC151 -> 74151; other names just upper-cased."""
+    """74LS151, SN74151N, 74HC151, 54LS151 -> 74151; other names just upper-cased."""
     s = q.upper().replace(" ", "").replace("-", "")
     s = _MAKER_PREFIX.sub("", s)
     m = _LOGIC_FAMILY.match(s)
     if m:
-        s = m.group(1) + m.group(3)
+        s = "74" + m.group(3)                           # 54-series = military-range 74-series
         if re.fullmatch(r"74(4[05]\d{2,3})", s):        # 74HC4051, 74HCT4094 ... = CMOS 4051, 4094
             s = s[2:]
     m = re.fullmatch(r"MC14(\d{3})(B|UB)?[A-Z]*", s)     # Motorola MC14013B = 4013, MC14511 = 4511
@@ -319,6 +319,17 @@ def normalise(q: str) -> str:
     if m:                                               # CD4014BE, HEF4094BP, MC14... -> 4014, 4094
         s = m.group(1)
     return s
+
+
+def military_hint(q: str) -> str | None:
+    """A note when a 54-series part is typed in: it uses the 74-series test."""
+    s = _MAKER_PREFIX.sub("", q.upper().replace(" ", "").replace("-", ""))
+    m = _LOGIC_FAMILY.match(s)
+    if not m or m.group(1) != "54":
+        return None
+    as74 = "74" + (m.group(2) or "") + m.group(3)
+    return (f"<b>{q}</b> is a 54-series part: the military-temperature version of the {as74}, "
+            f"with the same function and DIP pinout. It uses the {normalise(q)} test.")
 
 
 def unsupported_hint(q: str, matches: list | None = None) -> str | None:

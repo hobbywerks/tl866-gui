@@ -129,7 +129,9 @@ GALs use the **Fuses** tab: the fuse map is shown as JEDEC text with its checksu
 
 * **Test (logic)** (F7) runs the logic-IC test and shows a pass/fail grid. Failing pins are shown
   in red and marked on the socket drawing. Family letters don't matter: 74LS00, 74HC00, SN7400N,
-  CD4013BE, HEF4094BP, MC14013B and 74HC4051 all find the right test.
+  CD4013BE, HEF4094BP, MC14013B and 74HC4051 all find the right test. 54-series parts (e.g.
+  54LS175, SN54LS175J) are the military-temperature versions of the 74-series parts, with the
+  same function and DIP pinout, so they use the 74-series test (74175).
 * **Extra logic tests:** the app adds tests for 23 logic chip types that minipro's list doesn't
   have: 7491, 7496, 74169, 74180, 74196, 74197, 74352, 74353, 74381, 74465, 74590, 74670, 74682,
   74684, 4006, 4014, 4094, 4095, 4096, 4508, 40147, 40160 and 40194. Each test is for the part

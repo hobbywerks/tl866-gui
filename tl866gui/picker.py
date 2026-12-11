@@ -258,8 +258,11 @@ class ChipPicker(QDialog):
         n = len(ranked)
         self.total.setText(f"IC Total: {n}" + (f"   ·   makers: {len(names) - (1 if RECENT in groups else 0)}" if q else ""))
         hint = dbmod.unsupported_hint(q, main) if q else None
+        mil = dbmod.military_hint(q) if q and main else None
         if hint:
             self.hint.setText(hint + (" Parts that merely contain the number are listed." if n else ""))
+        elif mil:
+            self.hint.setText(mil)
         elif q and not n:
             self.hint.setText(f"No device matches <b>{q}</b>.")
         elif q and not main and sim:

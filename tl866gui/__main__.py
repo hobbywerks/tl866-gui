@@ -33,7 +33,10 @@ def main():
     w = MainWindow(db)
     single.listen(w)
     w.show()
-    return app.exec()
+    try:
+        return app.exec()
+    finally:
+        single.close()
 
 
 if __name__ == "__main__":

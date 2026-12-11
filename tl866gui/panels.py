@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from PySide6.QtCore import QRectF, Qt
-from PySide6.QtGui import QBrush, QColor, QFont, QPainter, QPalette, QPen
+from PySide6.QtGui import QBrush, QColor, QFont, QFontMetricsF, QPainter, QPalette, QPen
 from PySide6.QtWidgets import (QDialog, QDialogButtonBox, QHeaderView, QLabel, QSizePolicy,
                                QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
 
@@ -69,10 +69,23 @@ class SocketView(QWidget):
             p.setBrush(QBrush(QColor(200, 200, 200)))
             p.drawEllipse(QRectF(chip.center().x() - 4, cy0 - 4, 8, 8))  # notch
             p.setPen(QColor(230, 230, 230))
+            # the name runs along the chip, below the notch; shrink the font until it fits
+            # (an 8-pin chip is short), down to 5 pt
+            name = self.label[:18]
+            room = chip.height() - 14
+            f = QFont(p.font())
+            size = f.pointSizeF() if f.pointSizeF() > 0 else 9.0
+            while size > 5:
+                f.setPointSizeF(size)
+                fm = QFontMetricsF(f)
+                if fm.horizontalAdvance(name) <= room and fm.height() <= chip.width():
+                    break
+                size -= 0.5
             p.save()
-            p.translate(chip.center())
+            p.setFont(f)
+            p.translate(chip.center().x(), chip.center().y() + 7)
             p.rotate(90)
-            p.drawText(QRectF(-chip.height() / 2, -8, chip.height(), 16), Qt.AlignCenter, self.label[:18])
+            p.drawText(QRectF(-room / 2, -chip.width() / 2, room, chip.width()), Qt.AlignCenter, name)
             p.restore()
         for i in range(20):
             for side in (0, 1):

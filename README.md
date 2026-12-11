@@ -73,8 +73,7 @@ pin count, supply and number of test steps. Double-click a row to select that ch
   EPROMs), erase first, verify after, write-protect off before and on after (28C and 25-series
   parts), and the GAL security fuse.
 * **Voltages** for EPROMs and GALs: VPP, VDD (write), VCC (verify) and pulse width. They start at
-  minipro's values for the chip, except that 16-bit EPROMs (27C1024, 27C2048, 27C4096, and 27C160
-  or 27C322 on an adapter) start at 12.5 V VPP. The values you pick are remembered for each chip.
+  minipro's values for the chip, and the values you pick are remembered for each chip.
 * Each area is written and verified in its own step, with times in the log. **Cancel** stops
   between steps and never cuts a write off half-way.
 * UV EPROMs can't be erased electrically. Use a UV eraser, then **Blank check**.

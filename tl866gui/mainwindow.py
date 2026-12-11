@@ -410,8 +410,15 @@ class MainWindow(QMainWindow):
         d = self.dev
         if not d:
             return
-        where = ("Insert it now at the lever end of the socket, pin 1 toward the lever"
-                 if not self.rb_icsp.isChecked() else "Connect the ICSP lead now; keep the ZIF socket empty")
+        pkg = (d.package or "").upper()
+        if self.rb_icsp.isChecked():
+            where = "Connect the ICSP lead now; keep the ZIF socket empty"
+        elif pkg and not pkg.startswith(("DIP", "PDIP")):
+            # surface-mount parts (PLCC, TSOP, SOP, SOIC...) go in an adapter board first
+            where = (f"It's a {d.package} part, so fit it in a {d.package} adapter, then put the adapter "
+                     "in the socket at the lever end, pin 1 toward the lever")
+        else:
+            where = "Insert it now at the lever end of the socket, pin 1 toward the lever"
         warn = ""
         if d.is_sram and ramtest.test_for(d.base):
             warn = ("<br><b>RAM chip:</b> use <b>Test</b>. It checks every address and data line at 5 V logic "
@@ -969,10 +976,6 @@ class MainWindow(QMainWindow):
             areas.append(("config", label, cfg_default, True))
         notes = [f"Buffer: {self.buf.loaded_from or 'typed in / blank'} · checksum 0x{self.buf.checksum():08X}",
                  "Each area is verified straight after it's written."]
-        if d.wide16 and d.is_uv_eprom:
-            notes.append("16-bit EPROMs: 12.5 V VPP is the only TL866A step inside both the 27C4096's range "
-                         "(12.5–13.0 V) and the 12.5 V ± 0.25 V of the 27C160, 27C322 and 27C400 used on adapters. "
-                         "13.5 V is above the adapter chips' range.")
         if d.chip_id and not self.opt_checkid.isChecked():
             notes.insert(0, "<b>Check chip ID is off:</b> the chip's ID won't stop this write. Make sure the right "
                             "chip is in the socket (chips on adapter boards often report a different ID).")
@@ -993,8 +996,6 @@ class MainWindow(QMainWindow):
         if d.type == 3:
             optlist.append(("protect", "Set the security fuse (stops the GAL being read back)", b("protect", False)))
         start = {}
-        if d.wide16 and d.is_uv_eprom:
-            start["vpp"] = "12.5"     # 16-bit EPROMs (27C1024/2048/4096, 27C160 on an adapter) are 12.5 V parts
         for k in ("vpp", "vdd", "vcc", "pulse"):
             if saved.get("chosen_" + k):
                 start[k] = str(saved["chosen_" + k])

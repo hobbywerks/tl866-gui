@@ -491,18 +491,22 @@ class MainWindow(QMainWindow):
         w = self.buf.osccal_word()
         n = len(self.buf.code) // 2 - 1
         if not self.buf.from_chip:
-            self.osc_label.setText(f"The last code word (0x{n:03X}) holds the factory oscillator calibration. "
-                                   "Read the chip to see it. It's highlighted in the code grid.")
+            # kept short: the socket drawing below needs the height
+            self.osc_label.setText(f"Calibration word at 0x{n:03X}.<br>Read the chip to see it.")
+            self.osc_box.setToolTip(f"The last code word (0x{n:03X}) holds the factory oscillator "
+                                    "calibration. Read the chip to see it; it's highlighted in the code grid.")
             return
         txt, lvl = decode_osccal(w)
         bg = ""
         cw = self.buf.config.get("word1")
         cfg = self.db.config_for(self.dev)
         if cw is not None and cfg and cfg.bg_mask:
-            bg = f"<br>Band-gap bits BG1:BG0 = <b>{(cw >> 13) & 1}{(cw >> 12) & 1}</b>"
+            bg = f"<br>BG1:BG0 = <b>{(cw >> 13) & 1}{(cw >> 12) & 1}</b>"
         color = "#3a3" if lvl == "ok" else "#c33"
-        self.osc_label.setText(f"Address 0x{n:03X}: <b style='color:{color}'>{txt}</b>{bg}"
-                               "<br><small>Saved to the calibration log (Tools menu).</small>")
+        short = (f"0x{w & 0xFF:02X}" if lvl == "ok" else
+                 "blank (erased)" if w in (0x3FFF, 0x0FFF) else "not a calibration value")
+        self.osc_label.setText(f"Word 0x{n:03X} = <b style='color:{color}'>{short}</b>{bg}")
+        self.osc_box.setToolTip(f"Address 0x{n:03X}: {txt}\nSaved to the calibration log (Tools menu).")
 
     def _log_osccal(self):
         w = self.buf.osccal_word()

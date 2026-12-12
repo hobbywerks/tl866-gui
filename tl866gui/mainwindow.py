@@ -209,9 +209,12 @@ class MainWindow(QMainWindow):
         outer.addWidget(split, 1)
         self.setCentralWidget(central)
 
+        # the cursor address sits in the tab row, right of the tabs, next to the grid
         self.sb_cursor = QLabel()
+        self.sb_cursor.setContentsMargins(0, 0, 8, 0)
+        self.sb_cursor.setTextInteractionFlags(Qt.TextSelectableByMouse)
+        self.tabs.setCornerWidget(self.sb_cursor, Qt.TopRightCorner)
         self.sb_prog = QLabel()
-        self.statusBar().addWidget(self.sb_cursor, 1)
         self.statusBar().addPermanentWidget(self.sb_prog)
         self.setAcceptDrops(True)
 
@@ -1597,7 +1600,7 @@ class MainWindow(QMainWindow):
             return
         unit = "word" if hv.word_mode else "byte"
         a, n = hv.selection()
-        s = f"Address 0x{hv.cursor:06X} = 0x{hv.value(hv.cursor):0{4 if hv.word_mode else 2}X}"
+        s = f"Address 0x{hv.cursor:08X} = 0x{hv.value(hv.cursor):0{4 if hv.word_mode else 2}X}"
         if n > 1:
             s += f" · selection 0x{a:X}–0x{a + n - 1:X} ({n} {unit}s)"
         if hv.cursor in hv.marks:

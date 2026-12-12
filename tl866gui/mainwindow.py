@@ -35,6 +35,7 @@ from .runner import (Runner, Step, decode_id, flatpak_args, minipro_exe, osccal_
                      parse_logic, parse_selftest)
 
 APP = "tl866-gui"
+PROJECT_URL = "https://github.com/hobbywerks/tl866-gui"
 
 
 class MainWindow(QMainWindow):
@@ -305,6 +306,10 @@ class MainWindow(QMainWindow):
         m.addAction(act("Chip &list…", lambda: self.show_chip_list()))
         m = mb.addMenu("&Help")
         m.addAction(act("&Help", self.show_help, "F1"))
+        m.addSeparator()
+        m.addAction(act("&Project page on GitHub", lambda: self._open_url(PROJECT_URL)))
+        m.addAction(act("&Report a problem…", lambda: self._open_url(PROJECT_URL + "/issues")))
+        m.addSeparator()
         m.addAction(act("&About", self.about))
 
         tb = self.addToolBar("Main")
@@ -1960,6 +1965,13 @@ class MainWindow(QMainWindow):
         # no colour = follow the theme (so it stays readable after a light/dark switch)
         self.status_line.setStyleSheet(f"color: {col};" if col else "")
 
+    def _open_url(self, url: str):
+        """Opens the page in the user's web browser (the app itself never goes online)."""
+        from PySide6.QtCore import QUrl
+        from PySide6.QtGui import QDesktopServices
+        if not QDesktopServices.openUrl(QUrl(url)):
+            QMessageBox.information(self, APP, f"Couldn't open a web browser. The address is:\n\n{url}")
+
     def about(self):
         from PySide6.QtCore import QUrl
         from PySide6.QtGui import QDesktopServices
@@ -1978,14 +1990,17 @@ class MainWindow(QMainWindow):
             f'<a href="https://gitlab.com/DavidGriffith/minipro">minipro</a> '
             f"{getattr(self, 'minipro_version', '?')}.<br>"
             f"Programmer: {self.programmer or 'not connected'}<br><br>"
+            f'Project page: <a href="{PROJECT_URL}">{PROJECT_URL.split("//")[1]}</a><br>'
+            f'Questions, problems and chip suggestions: <a href="{PROJECT_URL}/issues">Issues page</a><br><br>'
             f"Chip list: {link(self.db.infoic)} ({n_dev:,} devices)<br>"
             + (f"Logic ICs: {link(logic)} ({n_logic:,} logic ICs)<br>" if os.path.exists(logic) else "")
-            + "<br>GPL-3.0-or-later. No network access, no updates."
+            + f'<br>GPL-3.0-or-later. Updates are released as Flatpak bundles on the '
+              f'<a href="{PROJECT_URL}/releases">Releases page</a>.'
             + "<p><small>All manufacturer names and logos shown in this application are trademarks of "
               "their respective owners. They are used only to identify the manufacturers of supported "
               "devices, and their use does not imply any affiliation with or endorsement by those "
               "companies. If you own one of these marks and would like it removed, please "
-              '<a href="https://github.com/hobbywerks/tl866-gui/issues">open an issue on this '
+              f'<a href="{PROJECT_URL}/issues">open an issue on this '
               "repository</a> and it will be removed promptly.</small></p>")
         for lab in box.findChildren(QLabel):
             lab.setTextInteractionFlags(Qt.TextBrowserInteraction)

@@ -281,8 +281,10 @@ LOGIC = {
     "906114": "Commodore 64 PLA (906114-01)",
 
     # ---- extra tests shipped with this app (logic_extra.xml) --------------------------------
+    "7482": "2-bit binary full adder",
     "7491": "8-bit serial-in, serial-out shift register",
     "7496": "5-bit shift register, asynchronous preset and clear",
+    "74135": "Quad exclusive-OR/NOR gate (C input high gives exclusive-NOR)",
     "74169": "Synchronous 4-bit up/down binary counter",
     "74180": "9-bit odd/even parity generator/checker",
     "74196": "Presettable decade counter (divide by 2 and 5)",
@@ -291,19 +293,25 @@ LOGIC = {
     "74353": "Dual 4-to-1 data selector/multiplexer, inverting, 3-state",
     "74381": "4-bit arithmetic logic unit, 8 functions",
     "74465": "Octal buffer, 3-state outputs (two active-low enables)",
+    "74521": "8-bit identity comparator, active-low enable and P = Q output",
     "74590": "8-bit binary counter with output register, 3-state outputs",
     "74670": "4 × 4-bit register file, 3-state outputs",
     "74682": "8-bit magnitude comparator, P > Q and P = Q outputs (input pull-ups)",
     "74684": "8-bit magnitude comparator, P > Q and P = Q outputs",
     "4006": "18-stage static shift register (4 + 5 + 4 + 5 stages)",
     "4014": "8-stage shift register, synchronous parallel load",
+    "4086": "Expandable 4-wide 2-input AND-OR-invert gate, inhibit and enable",
     "4094": "8-stage shift-and-store bus register, 3-state outputs",
     "4095": "J-K flip-flop, gated (3-input AND) J and K, set and reset",
     "4096": "J-K flip-flop, gated J and K with inverting inputs, set and reset",
+    "4507": "Quad exclusive-OR gate (same pinout as the 4030)",
     "4508": "Dual 4-bit latch with reset, 3-state outputs",
+    "4530": "Dual 5-input majority logic gate",
+    "4585": "4-bit magnitude comparator, cascadable",
     "40147": "10-to-4 line priority encoder (BCD outputs)",
     "40160": "Synchronous decade counter, asynchronous reset",
     "40194": "4-bit bidirectional universal shift register",
+    "40257": "Quad 2-to-1 data selector/multiplexer, 3-state outputs",
 }
 
 

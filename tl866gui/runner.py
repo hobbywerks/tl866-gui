@@ -214,6 +214,9 @@ def format_config(vals: dict[str, int]) -> str:
 
 def parse_logic(out: str):
     """Returns (ok, header_pins, rows[(id, [cells])])."""
+    # minipro colours each cell (ESC[0m / ESC[0;91m); the digits and "m" in those codes must not
+    # be read as cells.
+    out = re.sub(r"\x1b\[[0-9;]*[A-Za-z]", "", out)
     ok = "Logic test successful" in out
     pins, rows = [], []
     for line in out.splitlines():

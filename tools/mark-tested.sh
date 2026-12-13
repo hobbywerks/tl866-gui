@@ -1,6 +1,7 @@
 #!/bin/bash
 # Mark extra logic tests as checked on a real chip:  bash tools/mark-tested.sh 4094 74169 ...
-# Removes the names from tl866gui/logic_extra_untested.txt. Commit and rebuild afterwards.
+# Removes the names from tl866gui/logic_extra_untested.txt and rewrites docs/EXTRA-LOGIC-TESTS.md.
+# Commit and rebuild afterwards.
 # With no names, lists which tests are untested and which are tested.
 d="$(dirname "$0")/../tl866gui"
 u="$d/logic_extra_untested.txt"
@@ -15,3 +16,4 @@ for n in "$@"; do
     elif grep -qx "$n" "$u"; then sed -i "/^$n\$/d" "$u"; echo "$n: marked tested"
     else echo "$n: already tested"; fi
 done
+python3 "$(dirname "$0")/extra-tests-page.py"

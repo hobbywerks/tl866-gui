@@ -132,10 +132,10 @@ GALs use the **Fuses** tab: the fuse map is shown as JEDEC text with its checksu
   CD4013BE, HEF4094BP, MC14013B and 74HC4051 all find the right test. 54-series parts (e.g.
   54LS175, SN54LS175J) are the military-temperature versions of the 74-series parts, with the
   same function and DIP pinout, so they use the 74-series test (74175).
-* **Extra logic tests:** the app adds tests for 31 logic chip types that minipro's list doesn't
-  have: 7482, 7491, 7496, 74135, 74169, 74180, 74196, 74197, 74352, 74353, 74381, 74465, 74521,
-  74590, 74670, 74682, 74684, 4006, 4014, 4086, 4094, 4095, 4096, 4507, 4508, 4530, 4585, 40147,
-  40160, 40194 and 40257. Each test is for the part
+* **Extra logic tests:** the app adds tests for 30 logic chip types that minipro's list doesn't
+  have: 7491, 7496, 74135, 74169, 74180, 74196, 74197, 74352, 74353, 74381, 74465, 74521, 74590,
+  74670, 74682, 74684, 4006, 4014, 4086, 4094, 4095, 4096, 4507, 4508, 4530, 4585, 40147, 40160,
+  40194 and 40257. Each test is for the part
   number, so it covers every maker and 5 V family of that part (e.g. 74LS169 and 74HC169, or
   CD4094BE and HEF4094BP), as minipro's own tests do. Tests not yet checked on a real chip
   are shown as *(untested)* (search for "untested" to list them); a FAIL on one of those may be

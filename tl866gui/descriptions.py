@@ -281,13 +281,12 @@ LOGIC = {
     "906114": "Commodore 64 PLA (906114-01)",
 
     # ---- extra tests shipped with this app (logic_extra.xml) --------------------------------
-    "7482": "2-bit binary full adder",
     "7491": "8-bit serial-in, serial-out shift register",
     "7496": "5-bit shift register, asynchronous preset and clear",
     "74135": "Quad exclusive-OR/NOR gate (C input high gives exclusive-NOR)",
     "74169": "Synchronous 4-bit up/down binary counter",
     "74180": "9-bit odd/even parity generator/checker",
-    "74196": "Presettable decade counter (divide by 2 and 5)",
+    "74196": "Presettable decade counter (divide by 2 and 5); a plain 74196 may fail, test a 74LS196",
     "74197": "Presettable 4-bit binary counter (divide by 2 and 8)",
     "74352": "Dual 4-to-1 data selector/multiplexer, inverting",
     "74353": "Dual 4-to-1 data selector/multiplexer, inverting, 3-state",

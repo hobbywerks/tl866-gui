@@ -16,40 +16,6 @@
 <logicic>
   <database type="LOGIC">
     <manufacturer name="Logic Ic">
-      <ic name="7482" type="5" voltage="5V" pins="14">
-        <vector id="00"> L 0 0 V 0 X X X X L G L 0 0 </vector>
-        <vector id="01"> H 1 0 V 0 X X X X L G L 0 0 </vector>
-        <vector id="02"> H 0 1 V 0 X X X X L G L 0 0 </vector>
-        <vector id="03"> L 1 1 V 0 X X X X L G H 0 0 </vector>
-        <vector id="04"> H 0 0 V 1 X X X X L G L 0 0 </vector>
-        <vector id="05"> L 1 0 V 1 X X X X L G H 0 0 </vector>
-        <vector id="06"> L 0 1 V 1 X X X X L G H 0 0 </vector>
-        <vector id="07"> H 1 1 V 1 X X X X L G H 0 0 </vector>
-        <vector id="08"> L 0 0 V 0 X X X X L G H 0 1 </vector>
-        <vector id="09"> H 1 0 V 0 X X X X L G H 0 1 </vector>
-        <vector id="10"> H 0 1 V 0 X X X X L G H 0 1 </vector>
-        <vector id="11"> L 1 1 V 0 X X X X H G L 0 1 </vector>
-        <vector id="12"> H 0 0 V 1 X X X X L G H 0 1 </vector>
-        <vector id="13"> L 1 0 V 1 X X X X H G L 0 1 </vector>
-        <vector id="14"> L 0 1 V 1 X X X X H G L 0 1 </vector>
-        <vector id="15"> H 1 1 V 1 X X X X H G L 0 1 </vector>
-        <vector id="16"> L 0 0 V 0 X X X X L G H 1 0 </vector>
-        <vector id="17"> H 1 0 V 0 X X X X L G H 1 0 </vector>
-        <vector id="18"> H 0 1 V 0 X X X X L G H 1 0 </vector>
-        <vector id="19"> L 1 1 V 0 X X X X H G L 1 0 </vector>
-        <vector id="20"> H 0 0 V 1 X X X X L G H 1 0 </vector>
-        <vector id="21"> L 1 0 V 1 X X X X H G L 1 0 </vector>
-        <vector id="22"> L 0 1 V 1 X X X X H G L 1 0 </vector>
-        <vector id="23"> H 1 1 V 1 X X X X H G L 1 0 </vector>
-        <vector id="24"> L 0 0 V 0 X X X X H G L 1 1 </vector>
-        <vector id="25"> H 1 0 V 0 X X X X H G L 1 1 </vector>
-        <vector id="26"> H 0 1 V 0 X X X X H G L 1 1 </vector>
-        <vector id="27"> L 1 1 V 0 X X X X H G H 1 1 </vector>
-        <vector id="28"> H 0 0 V 1 X X X X H G L 1 1 </vector>
-        <vector id="29"> L 1 0 V 1 X X X X H G H 1 1 </vector>
-        <vector id="30"> L 0 1 V 1 X X X X H G H 1 1 </vector>
-        <vector id="31"> H 1 1 V 1 X X X X H G H 1 1 </vector>
-      </ic>
       <ic name="7491" type="5" voltage="5V" pins="14">
         <vector id="00"> X X X X V X X X C G 1 1 X X </vector>
         <vector id="01"> X X X X V X X X C G 1 0 X X </vector>

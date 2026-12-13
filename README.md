@@ -19,7 +19,7 @@ Each release has two versions of the app. Pick the one for your computer's proce
 | Processor | File | For |
 |---|---|---|
 | x86_64 | `tl866-gui-<version>-x86_64.flatpak` | Intel and AMD PCs and laptops |
-| aarch64 (arm64) | `tl866-gui-<version>-aarch64.flatpak` | Raspberry Pi 5 with 64-bit Raspberry Pi OS, and other 64-bit ARM Linux |
+| aarch64 (arm64) | `tl866-gui-<version>-aarch64.flatpak` | Raspberry Pi 5 with 64-bit Raspberry Pi OS (tested on Trixie), and other 64-bit ARM Linux |
 
 1. Download the file for your processor from the
    [Releases page](https://github.com/hobbywerks/tl866-gui/releases).

@@ -13,3 +13,7 @@ Claude outputs/
 infoic_osc.xml
 chips*.sh
 probe.sh
+
+# Claude Code (local only)
+CLAUDE.md
+.claude/

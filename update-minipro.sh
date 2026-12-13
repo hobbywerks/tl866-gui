@@ -111,5 +111,7 @@ cat <<EOF
   git commit -m "$NEWVER: minipro $NEW"
   git push
 Then on GitHub: Releases > Draft a new release, tag v$NEWVER, and attach the two files from
-dist/ (tl866-gui-$NEWVER-x86_64.flatpak and its .sha256).
+dist/ (tl866-gui-$NEWVER-$(flatpak --default-arch).flatpak and its .sha256).
+Then build the same version on the other processor (x86_64 PC or Raspberry Pi 5):
+git pull, run flatpak/build-flatpak.sh, choose 2 (same code), and attach its two files too.
 EOF

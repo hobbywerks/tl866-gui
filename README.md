@@ -13,9 +13,18 @@ is minipro's own (`infoic.xml` and `logicic.xml`).
 
 ## Install (Flatpak)
 
-1. Download `tl866-gui-<version>-x86_64.flatpak` from the
+Each release has two versions of the app. Pick the one for your computer's processor
+(`uname -m` shows it):
+
+| Processor | File | For |
+|---|---|---|
+| x86_64 | `tl866-gui-<version>-x86_64.flatpak` | Intel and AMD PCs and laptops |
+| aarch64 (arm64) | `tl866-gui-<version>-aarch64.flatpak` | Raspberry Pi 5 with 64-bit Raspberry Pi OS, and other 64-bit ARM Linux |
+
+1. Download the file for your processor from the
    [Releases page](https://github.com/hobbywerks/tl866-gui/releases).
-2. Double-click it to open it in your software center (Discover, Bazaar, GNOME Software), or run:
+2. Double-click it to open it in your software center (Discover, Bazaar, GNOME Software), or run
+   (with `aarch64` in place of `x86_64` on a Pi):
    ```
    flatpak install --user tl866-gui-<version>-x86_64.flatpak
    ```
@@ -24,7 +33,8 @@ is minipro's own (`infoic.xml` and `logicic.xml`).
    offers to install a USB rule so it can open the programmer. Click **Install the USB rule**
    and enter your password.
 
-Works on any x86_64 Linux with Flatpak (Bazzite, Mint, Fedora, Ubuntu, …). Everything it needs,
+Works on any x86_64 or aarch64 Linux with Flatpak (Bazzite, Mint, Fedora, Ubuntu,
+Raspberry Pi OS, …). The 32-bit Raspberry Pi OS isn't supported. Everything it needs,
 including minipro, is inside the Flatpak. Remove it with `flatpak uninstall io.github.hobbywerks.tl866-gui`.
 
 ## Getting started

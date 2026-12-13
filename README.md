@@ -49,7 +49,7 @@ window: the organization and kind of memory for memory chips ("32K × 8 EPROM",
 "256K × 16 flash memory"), and what the part does for logic ICs ("Quad 2-input NAND gate").
 Words search the descriptions too, so "nand" or "decade counter" finds logic chips by function.
 
-*Select IC › Detect 25-series SPI flash* reads an SPI flash chip's ID (8- or 16-pin) and selects
+*Select Device › Detect 25-series SPI flash* reads an SPI flash chip's ID (8- or 16-pin) and selects
 it for you.
 
 *Tools › Chip list* shows every supported chip as a table you can filter and sort, by part,

@@ -263,7 +263,7 @@ class MainWindow(QMainWindow):
         self.a_select = act("Search and &select device…", self.choose_device, "Ctrl+D", "select")
         self.a_spi8 = act("Detect 25-series SPI flash (&8-pin)", lambda: self.spi_detect(8))
         self.a_spi16 = act("Detect 25-series SPI flash (1&6-pin)", lambda: self.spi_detect(16))
-        m = mb.addMenu("&Select IC")
+        m = mb.addMenu("&Select Device")
         m.addAction(self.a_select)
         m.addSeparator()
         m.addAction(self.a_spi8)

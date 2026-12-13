@@ -287,7 +287,7 @@ LOGIC = {
     "74141": "BCD-to-decimal Nixie tube driver, open-collector outputs",
     "74169": "Synchronous 4-bit up/down binary counter",
     "74180": "9-bit odd/even parity generator/checker",
-    "74196": "Presettable decade counter (divide by 2 and 5); a plain 74196 may fail, test a 74LS196",
+    "74196": "Presettable decade counter (divide by 2 and 5) (74xx196 only)",
     "74197": "Presettable 4-bit binary counter (divide by 2 and 8)",
     "74352": "Dual 4-to-1 data selector/multiplexer, inverting",
     "74353": "Dual 4-to-1 data selector/multiplexer, inverting, 3-state",

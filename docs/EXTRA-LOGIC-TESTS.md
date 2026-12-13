@@ -14,7 +14,7 @@ A FAIL on an untested chip may be the test's fault, so please report it on the [
 | 74141 | BCD-to-decimal Nixie tube driver, open-collector outputs | DIP16 | 5V | 21 | Untested |
 | 74169 | Synchronous 4-bit up/down binary counter | DIP16 | 5V | 15 | Untested |
 | 74180 | 9-bit odd/even parity generator/checker | DIP14 | 5V | 40 | Tested |
-| 74196 | Presettable decade counter (divide by 2 and 5); a plain 74196 may fail, test a 74LS196 | DIP14 | 5V | 15 | Untested |
+| 74196 | Presettable decade counter (divide by 2 and 5) (74xx196 only) | DIP14 | 5V | 15 | Untested |
 | 74197 | Presettable 4-bit binary counter (divide by 2 and 8) | DIP14 | 5V | 18 | Tested |
 | 74352 | Dual 4-to-1 data selector/multiplexer, inverting | DIP16 | 5V | 48 | Tested |
 | 74353 | Dual 4-to-1 data selector/multiplexer, inverting, 3-state | DIP16 | 5V | 48 | Tested |

@@ -11,7 +11,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QDialog, QDialogButtonBox, QHB
                                QComboBox, QLineEdit, QPlainTextEdit, QPushButton, QSplitter, QTableView, QVBoxLayout,
                                QWidget)
 
-from .db import TYPE_NAMES, Database, Device, unsupported_hint
+from .db import TYPE_NAMES, Database, Device, unsupported_hint, voltage_hint
 
 COLUMNS = ("Device", "Description", "Package", "Manufacturer", "Type", "Size", "Chip ID", "Pins")
 LOGIC_COLUMNS = ("Device", "Description", "Package", "Pins", "Supply", "Test steps", "Test")
@@ -257,7 +257,7 @@ class ChipListDialog(QDialog):
         total = sum(1 for d in self.model.all if typ is None or d.type == typ)
         self.count.setText(f"{n:,} of {total:,}")
         words = text.split()
-        h = unsupported_hint(words[0], self.model.devs) if len(words) == 1 else None
+        h = (voltage_hint(words[0]) or unsupported_hint(words[0], self.model.devs)) if len(words) == 1 else None
         self.hint.setText(h or "")
         self.hint.setVisible(bool(h))
         if n:

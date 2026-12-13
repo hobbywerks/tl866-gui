@@ -290,7 +290,9 @@ class Database:
 
 # ---- search ----------------------------------------------------------------
 _MAKER_PREFIX = re.compile(r"^(SN|DM|MC|HD|MM|CD|HEF|N|S|F|UPD|MB|TC|M)(?=74|54|40|45)")
-_LOGIC_FAMILY = re.compile(r"^(74|54)(ALS|AHCT|AHC|ACT|AC|HCT|HC|LVC|LV|LS|AS|FCT|F|S|L|H|C|ABT|BCT)?(\d+)")
+_LOGIC_FAMILY = re.compile(r"^(74|54)(ALS|AHCT|AHC|ACT|AC|HCT|HC|LV|LS|AS|FCT|F|S|L|H|C|ABT|BCT)?(\d+)")
+# families rated for 3.6 V or less: logic tests on the TL866A/CS always run at 5 V, so these get no test
+_LOW_VOLTAGE = re.compile(r"^(74|54)(ALVC|ALVT|AVC|AUC|AUP|LVC|LVT|LVX)(\d+)")
 
 UNSUPPORTED_HINTS = {
     "Z80": "CPU", "6502": "CPU", "6800": "CPU", "6809": "CPU", "8080": "CPU", "8085": "CPU",
@@ -332,6 +334,26 @@ def military_hint(q: str) -> str | None:
             f"with the same function and DIP pinout. It uses the {normalise(q)} test.")
 
 
+def low_voltage(q: str) -> bool:
+    """True for a 74LVC, 74LVT, 74ALVC ... part: rated for 3.6 V or less, so no 5 V logic test."""
+    return bool(_LOW_VOLTAGE.match(_MAKER_PREFIX.sub("", q.upper().replace(" ", "").replace("-", ""))))
+
+
+def voltage_hint(q: str) -> str | None:
+    """A note when a low-voltage logic part is typed in: logic tests always run at 5 V."""
+    s = _MAKER_PREFIX.sub("", q.upper().replace(" ", "").replace("-", ""))
+    m = _LOW_VOLTAGE.match(s)
+    if m:
+        return (f"<b>{q}</b> is a 74{m.group(2)} part, rated for 3.6 V or less. Logic tests on the "
+                "TL866A/CS always run at 5 V, so there's no test for it here. Keep it out of the socket.")
+    m = _LOGIC_FAMILY.match(s)
+    if m and m.group(2) == "LV":
+        return (f"<b>{q}</b> is a 74LV part. Logic tests always run at 5 V. Most 74LV parts (74LV-A, "
+                "and NXP's 74LV) are rated to 5.5 V, but some older ones only to 3.6 V: check its "
+                "datasheet before testing it.")
+    return None
+
+
 def unsupported_hint(q: str, matches: list | None = None) -> str | None:
     """A sentence explaining that the part typed in is something the TL866 can't handle (a CPU,
     DRAM, ...), unless a supported chip's name actually starts with it."""
@@ -353,10 +375,13 @@ def search(devices: list[Device], query: str, type_filter: int | None = None, li
     if not q:
         return pool[:limit], []
     nq = normalise(q)
+    no_logic = low_voltage(q)                           # 74LVC00 etc.: don't offer the 5 V 7400 test
     # plain words ("nand", "decade counter", "flash") also search the descriptions
     words = q.split() if re.search(r"[A-Z]{3}", q) and not re.search(r"\d{3}", q) else []
     exact, prefix, sub, similar = [], [], [], []
     for d in pool:
+        if no_logic and d.is_logic:
+            continue
         n = d.name.upper()
         b = d.base.upper()
         if b == q or n == q or (d.is_logic and b == nq):

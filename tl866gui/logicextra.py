@@ -41,6 +41,12 @@ class LoadResult:
     problems: list = field(default_factory=list)     # human-readable lines
 
 
+# socket pins minipro can switch to ground or supply in a logic test on the TL866A/CS
+# (its tl866a.c tables, less ZIF 17-24, which it refuses for logic tests)
+GND_ZIF = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 14, 16, 30, 31, 32, 34, 35, 36, 37, 38, 39, 40}
+VCC_ZIF = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 30, 32, 33, 34, 35, 36, 37, 38, 39, 40}
+
+
 def _check(ic: ET.Element, where: str) -> tuple[ExtraIC | None, str | None]:
     name = (ic.get("name") or "").strip()
     if not name:
@@ -70,6 +76,15 @@ def _check(ic: ET.Element, where: str) -> tuple[ExtraIC | None, str | None]:
         return None, f"{where}: {name}: no <vector> steps"
     if not any("G" in v for v in vecs) or not any("V" in v for v in vecs):
         return None, f"{where}: {name}: needs a G (ground) and a V (supply) pin"
+    for i, v in enumerate(vecs):
+        for k, c in enumerate(v):
+            if c not in ("G", "V"):
+                continue
+            zif = k + 1 if k < pins // 2 else 40 - (pins - 1 - k)
+            if zif not in (GND_ZIF if c == "G" else VCC_ZIF):
+                kind = "ground (G)" if c == "G" else "supply (V)"
+                return None, (f"{where}: {name}: step {i}: the TL866A/CS can't put {kind} on "
+                              f"chip pin {k + 1} (socket pin {zif})")
     tested = (ic.get("tested") or "yes").strip().lower() not in ("no", "false", "0")
     return ExtraIC(name, pins, volt, vecs, (ic.get("description") or "").strip(),
                    tested=tested, element=ic), None

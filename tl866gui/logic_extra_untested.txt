@@ -1,6 +1,7 @@
 # Extra logic tests (logic_extra.xml) not yet run on a real, known-good chip.
 # The app shows these as "(untested)". Remove a name once a good chip passes its test
 # (tools/mark-tested.sh NAME does it), then commit and rebuild.
+74141
 74169
 74196
 74465
@@ -8,9 +9,14 @@
 74670
 74682
 4014
+4033
+4059
 4094
 4095
 4096
 4507
+4526
+40103
+40105
 40147
 40194

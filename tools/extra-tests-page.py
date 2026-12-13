@@ -27,10 +27,10 @@ def order(name):
 rows = []
 for ic in sorted(ics, key=lambda e: order(e.get("name"))):
     name = ic.get("name")
-    rows.append((name, logic_description(name), f"DIP{ic.get('pins')}", ic.get("voltage"),
+    rows.append((name, logic_description(name), f"DIP{ic.get('pins')}",
                  str(len(ic.findall("vector"))), "Untested" if name in untested else "Tested"))
 
-n_tested = sum(r[5] == "Tested" for r in rows)
+n_tested = sum(r[4] == "Tested" for r in rows)
 lines = [
     "# Extra logic tests",
     "",
@@ -45,8 +45,8 @@ lines = [
     "[Issues page](https://github.com/hobbywerks/tl866-gui/issues), and a PASS on a known-good chip too. "
     "To suggest a new chip, give its part number and a link to its datasheet.",
     "",
-    "| Chip | Description | Package | Supply | Test steps | Status |",
-    "|---|---|---|---|---|---|",
+    "| Chip | Description | Package | Test steps | Status |",
+    "|---|---|---|---|---|",
 ]
 lines += ["| " + " | ".join(r) + " |" for r in rows]
 with open(OUT, "w") as f:

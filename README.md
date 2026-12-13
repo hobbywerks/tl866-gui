@@ -142,6 +142,12 @@ GALs use the **Fuses** tab: the fuse map is shown as JEDEC text with its checksu
   CD4013BE, HEF4094BP, MC14013B and 74HC4051 all find the right test. 54-series parts (e.g.
   54LS175, SN54LS175J) are the military-temperature versions of the 74-series parts, with the
   same function and DIP pinout, so they use the 74-series test (74175).
+* **Logic tests always run at 5 V.** The TL866A/CS can't test logic chips at a lower supply, so a
+  low-voltage part gets 5 V too: a 74LV or 74LVC part number finds the same test as a 74HC one.
+  74LS, 74F, 74HC, 74HCT, 74AHC, 74AHCT, 74ACT and CMOS 4000 parts are fine. Don't test parts
+  rated for 3.6 V or less, such as 74LV, 74LVC, 74ALVC, 74AVC and 74AUC: 5 V is above their rated
+  supply, and above the absolute maximum for some. (3.3 V memory chips, such as 25-series SPI flash,
+  aren't affected: reading and programming use the chip's own voltage.)
 * **Standard TTL with heavy inputs may fail when good.** The programmer can sink only a limited
   current when it drives an input low. Some original standard-TTL parts (no letters after the 74)
   have inputs that draw several times a normal load, mostly the clock inputs of ripple counters,

@@ -82,29 +82,6 @@
         <vector id="30"> 1 1 L 0 1 1 L G L 1 0 1 L 0 1 V </vector>
         <vector id="31"> 1 1 H 1 1 1 H G H 1 0 0 H 0 1 V </vector>
       </ic>
-      <ic name="74141" type="5" voltage="5V" pins="16">
-        <vector id="00"> H H 0 0 V 0 0 H H H H G H H H L </vector>
-        <vector id="01"> H H 1 0 V 0 0 H H H H G H H L H </vector>
-        <vector id="02"> H H 0 0 V 1 0 L H H H G H H H H </vector>
-        <vector id="03"> H H 1 0 V 1 0 H L H H G H H H H </vector>
-        <vector id="04"> H H 0 0 V 0 1 H H H H G L H H H </vector>
-        <vector id="05"> H H 1 0 V 0 1 H H H H G H L H H </vector>
-        <vector id="06"> H H 0 0 V 1 1 H H H L G H H H H </vector>
-        <vector id="07"> H H 1 0 V 1 1 H H L H G H H H H </vector>
-        <vector id="08"> L H 0 1 V 0 0 H H H H G H H H H </vector>
-        <vector id="09"> H L 1 1 V 0 0 H H H H G H H H H </vector>
-        <vector id="10"> H H 0 1 V 1 0 H H H H G H H H H </vector>
-        <vector id="11"> H H 1 1 V 1 0 H H H H G H H H H </vector>
-        <vector id="12"> H H 0 1 V 0 1 H H H H G H H H H </vector>
-        <vector id="13"> H H 1 1 V 0 1 H H H H G H H H H </vector>
-        <vector id="14"> H H 0 1 V 1 1 H H H H G H H H H </vector>
-        <vector id="15"> H H 1 1 V 1 1 H H H H G H H H H </vector>
-        <vector id="16"> H H 1 0 V 0 1 H H H H G H L H H </vector>
-        <vector id="17"> H H 0 1 V 1 0 H H H H G H H H H </vector>
-        <vector id="18"> H H 0 0 V 0 0 H H H H G H H H L </vector>
-        <vector id="19"> H H 1 1 V 1 1 H H H H G H H H H </vector>
-        <vector id="20"> H L 1 1 V 0 0 H H H H G H H H H </vector>
-      </ic>
       <ic name="74169" type="5" voltage="5V" pins="16">
         <vector id="00"> 1 C 1 0 1 1 1 G 0 1 H H L H H V </vector>
         <vector id="01"> 1 C 0 0 0 0 0 G 1 0 H H H L H V </vector>
@@ -163,23 +140,6 @@
         <vector id="37"> 0 0 0 1 H L G 0 0 0 0 1 0 V </vector>
         <vector id="38"> 0 0 1 1 L L G 0 0 0 0 1 0 V </vector>
         <vector id="39"> 0 0 0 0 H H G 0 0 0 0 1 0 V </vector>
-      </ic>
-      <ic name="74196" type="5" voltage="5V" pins="14">
-        <vector id="00"> 1 L 0 0 L 0 G 0 L 0 0 L 0 V </vector>
-        <vector id="01"> 1 L 0 0 H 0 G C L 0 0 L 1 V </vector>
-        <vector id="02"> 1 L 0 0 L 0 G C L 0 0 L 1 V </vector>
-        <vector id="03"> 1 L 0 0 H 0 G C L 0 0 L 1 V </vector>
-        <vector id="04"> 1 L 0 0 H C G 0 H 0 0 L 1 V </vector>
-        <vector id="05"> 1 H 0 0 H C G 0 L 0 0 L 1 V </vector>
-        <vector id="06"> 1 H 0 0 H C G 0 H 0 0 L 1 V </vector>
-        <vector id="07"> 1 L 0 0 H C G 0 L 0 0 H 1 V </vector>
-        <vector id="08"> 1 L 0 0 H C G 0 L 0 0 L 1 V </vector>
-        <vector id="09"> 1 L 0 0 H C G 0 H 0 0 L 1 V </vector>
-        <vector id="10"> 0 H 1 1 H 0 G 0 H 1 0 L 1 V </vector>
-        <vector id="11"> 0 L 0 0 L 0 G 0 H 1 0 L 1 V </vector>
-        <vector id="12"> 1 H 0 0 L C G 0 L 0 0 L 1 V </vector>
-        <vector id="13"> 1 H 0 0 H 0 G C L 0 0 L 1 V </vector>
-        <vector id="14"> 1 L 0 0 L 0 G 0 L 0 0 L 0 V </vector>
       </ic>
       <ic name="74197" type="5" voltage="5V" pins="14">
         <vector id="00"> 1 L 0 0 L 0 G 0 L 0 0 L 0 V </vector>
@@ -762,41 +722,42 @@
         <vector id="33"> 0 0 L 1 1 0 0 G 1 1 1 L H 0 1 V </vector>
       </ic>
       <ic name="40103" type="5" voltage="5V" pins="16">
-        <vector id="00"> 0 0 0 0 0 0 0 G 1 0 0 0 0 H 1 V </vector>
-        <vector id="01"> 0 1 0 0 0 0 0 G 1 0 0 0 0 H 1 V </vector>
-        <vector id="02"> C 1 0 0 0 0 0 G 1 0 0 0 0 H 1 V </vector>
-        <vector id="03"> 0 1 0 1 0 0 0 G 0 0 0 0 0 H 1 V </vector>
-        <vector id="04"> 0 1 0 1 0 0 0 G 1 0 0 0 0 H 1 V </vector>
-        <vector id="05"> 0 1 0 0 1 0 0 G 0 0 0 0 0 H 1 V </vector>
-        <vector id="06"> 0 1 0 0 1 0 0 G 1 0 0 0 0 H 1 V </vector>
-        <vector id="07"> 0 1 0 0 0 1 0 G 0 0 0 0 0 H 1 V </vector>
-        <vector id="08"> 0 1 0 0 0 1 0 G 1 0 0 0 0 H 1 V </vector>
-        <vector id="09"> 0 1 0 0 0 0 1 G 0 0 0 0 0 H 1 V </vector>
-        <vector id="10"> 0 1 0 0 0 0 1 G 1 0 0 0 0 H 1 V </vector>
-        <vector id="11"> 0 1 0 0 0 0 0 G 0 1 0 0 0 H 1 V </vector>
-        <vector id="12"> 0 1 0 0 0 0 0 G 1 1 0 0 0 H 1 V </vector>
-        <vector id="13"> 0 1 0 0 0 0 0 G 0 0 1 0 0 H 1 V </vector>
-        <vector id="14"> 0 1 0 0 0 0 0 G 1 0 1 0 0 H 1 V </vector>
-        <vector id="15"> 0 1 0 0 0 0 0 G 0 0 0 1 0 H 1 V </vector>
-        <vector id="16"> 0 1 0 0 0 0 0 G 1 0 0 1 0 H 1 V </vector>
-        <vector id="17"> 0 1 0 0 0 0 0 G 0 0 0 0 1 H 1 V </vector>
-        <vector id="18"> 0 1 0 0 0 0 0 G 1 0 0 0 1 H 1 V </vector>
-        <vector id="19"> 0 1 0 0 0 0 0 G 0 0 0 0 0 L 1 V </vector>
-        <vector id="20"> 0 1 1 0 0 0 0 G 1 0 0 0 0 H 1 V </vector>
-        <vector id="21"> C 1 1 0 0 0 0 G 1 0 0 0 0 H 1 V </vector>
-        <vector id="22"> 0 1 0 0 0 0 0 G 1 0 0 0 0 L 1 V </vector>
-        <vector id="23"> C 1 0 0 0 0 0 G 1 0 0 0 0 H 1 V </vector>
-        <vector id="24"> 0 1 0 1 1 0 0 G 0 0 0 0 0 H 1 V </vector>
-        <vector id="25"> C 1 0 0 0 0 0 G 1 0 0 0 0 H 1 V </vector>
-        <vector id="26"> C 1 0 0 0 0 0 G 1 0 0 0 0 H 1 V </vector>
-        <vector id="27"> C 1 0 0 0 0 0 G 1 0 0 0 0 L 1 V </vector>
-        <vector id="28"> 0 1 1 0 1 0 0 G 1 0 0 0 0 H 0 V </vector>
-        <vector id="29"> C 1 1 0 1 0 0 G 1 0 0 0 0 H 0 V </vector>
-        <vector id="30"> C 1 0 0 0 0 0 G 1 0 0 0 0 H 1 V </vector>
-        <vector id="31"> C 1 0 0 0 0 0 G 1 0 0 0 0 L 1 V </vector>
-        <vector id="32"> C 1 0 0 0 0 0 G 1 0 0 0 1 H 0 V </vector>
-        <vector id="33"> 0 0 0 0 0 0 0 G 1 0 0 0 1 H 1 V </vector>
-        <vector id="34"> C 1 0 0 0 0 0 G 1 0 0 0 0 H 1 V </vector>
+        <vector id="0000"> 0 0 0 0 0 0 0 G 1 0 0 0 0 H 1 V </vector>
+        <vector id="0001"> 0 1 0 0 0 0 0 G 1 0 0 0 0 H 1 V </vector>
+        <vector id="0002"> C 1 0 0 0 0 0 G 1 0 0 0 0 H 1 V </vector>
+        <vector id="0003"> 0 1 0 1 0 0 0 G 0 0 0 0 0 H 1 V </vector>
+        <vector id="0004"> 0 1 0 1 0 0 0 G 1 0 0 0 0 H 1 V </vector>
+        <vector id="0005"> 0 1 0 0 1 0 0 G 0 0 0 0 0 H 1 V </vector>
+        <vector id="0006"> 0 1 0 0 1 0 0 G 1 0 0 0 0 H 1 V </vector>
+        <vector id="0007"> 0 1 0 0 0 1 0 G 0 0 0 0 0 H 1 V </vector>
+        <vector id="0008"> 0 1 0 0 0 1 0 G 1 0 0 0 0 H 1 V </vector>
+        <vector id="0009"> 0 1 0 0 0 0 1 G 0 0 0 0 0 H 1 V </vector>
+        <vector id="0010"> 0 1 0 0 0 0 1 G 1 0 0 0 0 H 1 V </vector>
+        <vector id="0011"> 0 1 0 0 0 0 0 G 0 1 0 0 0 H 1 V </vector>
+        <vector id="0012"> 0 1 0 0 0 0 0 G 1 1 0 0 0 H 1 V </vector>
+        <vector id="0013"> 0 1 0 0 0 0 0 G 0 0 1 0 0 H 1 V </vector>
+        <vector id="0014"> 0 1 0 0 0 0 0 G 1 0 1 0 0 H 1 V </vector>
+        <vector id="0015"> 0 1 0 0 0 0 0 G 0 0 0 1 0 H 1 V </vector>
+        <vector id="0016"> 0 1 0 0 0 0 0 G 1 0 0 1 0 H 1 V </vector>
+        <vector id="0017"> 0 1 0 0 0 0 0 G 0 0 0 0 1 H 1 V </vector>
+        <vector id="0018"> 0 1 0 0 0 0 0 G 1 0 0 0 1 H 1 V </vector>
+        <vector id="0019"> 0 1 0 0 0 0 0 G 0 0 0 0 0 L 1 V </vector>
+        <vector id="0020"> 0 1 1 0 0 0 0 G 1 0 0 0 0 H 1 V </vector>
+        <vector id="0021"> C 1 1 0 0 0 0 G 1 0 0 0 0 H 1 V </vector>
+        <vector id="0022"> 0 1 0 0 0 0 0 G 1 0 0 0 0 L 1 V </vector>
+        <vector id="0023"> C 1 0 0 0 0 0 G 1 0 0 0 0 H 1 V </vector>
+        <vector id="0024"> 0 1 0 1 1 0 0 G 0 0 0 0 0 H 1 V </vector>
+        <vector id="0025"> 0 1 0 1 1 0 0 G 1 0 0 0 0 H 1 V </vector>
+        <vector id="0026"> C 1 0 0 0 0 0 G 1 0 0 0 0 H 1 V </vector>
+        <vector id="0027"> C 1 0 0 0 0 0 G 1 0 0 0 0 H 1 V </vector>
+        <vector id="0028"> C 1 0 0 0 0 0 G 1 0 0 0 0 L 1 V </vector>
+        <vector id="0029"> 0 1 1 0 1 0 0 G 1 0 0 0 0 H 0 V </vector>
+        <vector id="0030"> C 1 1 0 1 0 0 G 1 0 0 0 0 H 0 V </vector>
+        <vector id="0031"> C 1 0 0 0 0 0 G 1 0 0 0 0 H 1 V </vector>
+        <vector id="0032"> C 1 0 0 0 0 0 G 1 0 0 0 0 L 1 V </vector>
+        <vector id="0033"> C 1 0 0 0 0 0 G 1 0 0 0 1 H 0 V </vector>
+        <vector id="0034"> 0 0 0 0 0 0 0 G 1 0 0 0 1 H 1 V </vector>
+        <vector id="0035"> C 1 0 0 0 0 0 G 1 0 0 0 0 H 1 V </vector>
       </ic>
       <ic name="40105" type="5" voltage="5V" pins="16">
         <vector id="00"> 0 H 0 0 0 0 0 G 1 X X X X L 0 V </vector>

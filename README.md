@@ -150,13 +150,12 @@ GALs use the **Fuses** tab: the fuse map is shown as JEDEC text with its checksu
   since some older 74LV parts stop at 3.6 V. (3.3 V memory chips, such as 25-series SPI flash,
   aren't affected: reading and programming use the chip's own voltage.)
 * **Standard TTL with heavy inputs may fail when good.** The programmer can sink only a limited
-  current when it drives an input low. Some original standard-TTL parts (no letters after the 74)
-  have inputs that draw several times a normal load, mostly the clock inputs of ripple counters,
-  and the programmer can't pull those low enough. A good chip then fails, often in just one
-  section. Seen so far: the 7492 (its divide-by-6 section) and a plain 74196; the 7482 has no
-  test for this reason. If a standard-TTL part fails, test the LS, ALS, HCT or HC version before
-  deciding the chip is bad.
-* **Extra logic tests:** the app adds tests for 33 logic chip types that minipro's list doesn't
+  current when it drives an input low. Many original standard-TTL parts (no letters after the 74)
+  have inputs that draw several times a normal load, such as the clock inputs of ripple counters
+  and the inputs of Nixie and lamp drivers, and the programmer can't pull those low enough. A good
+  chip then fails, often in just one section, and some types can't be tested at all. If a
+  standard-TTL part fails, test the LS, ALS, HCT or HC version before deciding the chip is bad.
+* **Extra logic tests:** the app adds tests for 31 logic chip types that minipro's list doesn't
   have. [Extra logic tests](docs/EXTRA-LOGIC-TESTS.md) lists them, with which ones have passed on a
   real chip. Tests not yet checked on a real chip are shown in the app as *(untested)* (search for
   "untested" to list them); a FAIL on one of those may be the test's fault, so please report it,

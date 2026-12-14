@@ -314,7 +314,7 @@ def normalise(q: str) -> str:
         s = "74" + m.group(3)                           # 54-series = military-range 74-series
         if re.fullmatch(r"74(4[05]\d{2,3})", s):        # 74HC4051, 74HCT4094 ... = CMOS 4051, 4094
             s = s[2:]
-    m = re.fullmatch(r"MC14(\d{3})(B|UB)?[A-Z]*", s)     # Motorola MC14013B = 4013, MC14511 = 4511
+    m = re.fullmatch(r"(?:MC)?14(\d{3})(B|UB)?[A-Z]*", s)  # Motorola MC14013B = 4013; 14526BCP = 4526
     if m:
         s = "4" + m.group(1)
     m = re.fullmatch(r"(4[05]\d{2,3})(B|UB|BE|BCN|BCP|BF|AE|BM|BP|BT|N|P|E)", s)

@@ -216,8 +216,13 @@ def parse_logic(out: str):
     """Returns (ok, header_pins, rows[(id, [cells])])."""
     # minipro colours each cell (ESC[0m / ESC[0;91m); the digits and "m" in those codes must not
     # be read as cells.
+    # minipro writes the table to stdout (sent in 4 KB blocks) and its verdict to stderr (sent at
+    # once), so on a long table the verdict can land in the middle of a row, even inside a colour
+    # code: take it out before anything else, which also rejoins the row.
+    verdict = re.compile(r"Logic test (successful\.|failed: \d+ errors encountered\.)\n?")
+    ok = any(m.group(1).startswith("successful") for m in verdict.finditer(out))
+    out = verdict.sub("", out)
     out = re.sub(r"\x1b\[[0-9;]*[A-Za-z]", "", out)
-    ok = "Logic test successful" in out
     pins, rows = [], []
     for line in out.splitlines():
         if re.match(r"^\s+1\s+2\s+3", line):

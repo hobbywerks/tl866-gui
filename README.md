@@ -65,7 +65,7 @@ it for you.
 *Tools › Chip list* shows every supported chip as a table you can filter and sort, by part,
 description, package, manufacturer, type, size or chip ID, with the chip's own entry from minipro's chip list
 underneath. The Type box narrows it to one kind of chip: *Logic* lists the logic ICs with their
-description, pin count, supply and number of test steps. Double-click a row to select that chip.
+description, pin count, number of test steps and where the test comes from. Double-click a row to select that chip.
 
 ## Reading, verifying and blank checking
 

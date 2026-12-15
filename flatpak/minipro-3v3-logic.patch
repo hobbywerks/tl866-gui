@@ -1,0 +1,193 @@
+From 4bc4eaf752b5cd9cdf6eaee3dff145903752768b Mon Sep 17 00:00:00 2001
+From: Dan Logue <133064876+hobbywerks@users.noreply.github.com>
+Date: Mon, 14 Dec 2026 18:21:54 -0600
+Subject: [PATCH] tl866a: run logic tests at 3.3 V
+
+The TL866A/CS has no 3.3 V switch for the logic test, so every logic test
+ran at 5 V, whatever the test's voltage said. Its 3.3 V rail is switched
+on by a 3.3 V programming job: starting the job of a 3.3 V 32-pin parallel
+flash (SST39VF040, protocol 0x36, variant 0x01) puts 3.3 V on ZIF 40 and
+grounds ZIF 16. The ground pins have to be switched on first, with the
+5 V supply off, because any latch change after the job starts switches
+the 3.3 V off again. The test steps then run as before.
+
+So a 3.3 V test needs the chip's supply on its last pin (ZIF 40) and at
+most 28 pins (ZIF 16 is grounded). Anything else is refused, and 2.5 V
+and 1.8 V tests are refused instead of running at 5 V. 5 V tests are
+unchanged.
+
+Tested on a TL866A (firmware 03.2.86) with a 4086 (on minipro master):
+it passes at 3.3 V and at 5 V, and an empty socket fails only the L
+checks, with no overcurrent. Afterwards everything is switched off: with
+the 4086 still in the socket, ZIF 40 reads 0.34 V after a 3.3 V test,
+against 0.75 V after a 5 V test with unmodified minipro.
+
+This is the same change as on master, applied to 0.7.4.
+---
+ src/tl866a.c | 136 ++++++++++++++++++++++++++++++++++++++++++++++++++-
+ 1 file changed, 135 insertions(+), 1 deletion(-)
+
+diff --git a/src/tl866a.c b/src/tl866a.c
+index 87983dc..c4d81f5 100644
+--- a/src/tl866a.c
++++ b/src/tl866a.c
+@@ -1305,6 +1305,122 @@ static int pwr_init(minipro_handle_t *handle, uint8_t *vector, size_t pin_count)
+ 	return msg_send(handle->usb_handle, pwr, sizeof(pwr));
+ }
+ 
++/*
++ * Logic test at 3.3 V.
++ * The TL866A/CS has no 3.3 V supply switch for the logic test: its 3.3 V rail is
++ * switched on only by a 3.3 V programming job. Starting the job of a 3.3 V 32-pin
++ * parallel flash (SST39VF040: protocol 0x36, variant 0x01) puts 3.3 V on ZIF 40
++ * and grounds ZIF 16. The ground pins must be switched on before the job starts,
++ * with the 5 V supply off: any latch change after the job has started switches
++ * the 3.3 V off again.
++ * So the chip's supply pin must be ZIF 40 (the last pin of a 14 to 28 pin DIP at
++ * the lever end), and the chip must not reach ZIF 16 (more than 28 pins).
++ */
++static int send_latches(minipro_handle_t *handle, const uint8_t *pairs,
++			uint8_t count)
++{
++	uint8_t msg[32];
++	memset(msg, 0, sizeof(msg));
++	msg[0] = TL866A_SET_LATCH;
++	msg[7] = count;
++	msg[8] = TL866A_OE_ALL;
++	memcpy(&msg[9], pairs, count * 2);
++	return msg_send(handle->usb_handle, msg, sizeof(msg));
++}
++
++/* All supplies off: VPP (latches 0, 1), VCC (2-4, PNP: 1 = off), GND (5-7). */
++static int pwr_off(minipro_handle_t *handle)
++{
++	static const uint8_t off[] = { 0x00, 0x00, 0x01, 0x00, 0x02, 0xff, 0x03,
++				       0xff, 0x04, 0xff, 0x05, 0x00, 0x06, 0x00,
++				       0x07, 0x00 };
++	uint8_t msg[10];
++	memset(msg, 0, sizeof(msg));
++	msg[0] = TL866A_RESET_PIN_DRIVERS;
++	msg[1] = 0x01;
++	if (msg_send(handle->usb_handle, msg, sizeof(msg)))
++		return EXIT_FAILURE;
++	return send_latches(handle, off, 8);
++}
++
++static int pwr_init_3v3(minipro_handle_t *handle, uint8_t *vector,
++			size_t pin_count)
++{
++	assert(vector != NULL);
++	uint8_t gnd[] = { 0x05, 0x00, 0x06, 0x00, 0x07, 0x00 };
++	uint8_t msg[64];
++	zif_pins_t *pwr_pin;
++	size_t i, pin;
++	int vcc = 0;
++
++	if (pin_count > 28) {
++		fprintf(stderr,
++			"A 3.3 V logic test on the TL866A/CS can't use more than 28 pins.\n");
++		return EXIT_FAILURE;
++	}
++
++	/* Scan the test vector for V and G */
++	for (i = 0; i < pin_count; i++) {
++		pin = PIN(i, pin_count) + 1;
++		if (vector[i] == LOGIC_V) {
++			if (pin != 40) {
++				fprintf(stderr,
++					"Pin %zu: at 3.3 V the TL866A/CS can supply only the chip's last pin.\n",
++					i + 1);
++				return EXIT_FAILURE;
++			}
++			vcc = 1;
++		} else if (vector[i] == LOGIC_G) {
++			pwr_pin = get_pwr_pin(pin, gnd_pins,
++					      sizeof(gnd_pins) /
++						      sizeof(gnd_pins[0]));
++			if (!pwr_pin || pwr_pin->latch < 5 ||
++			    pwr_pin->latch > 7 || pin == 40) {
++				fprintf(stderr,
++					"Pin %zu not supported for GND on TL866A/CS!\n",
++					i + 1);
++				return EXIT_FAILURE;
++			}
++			gnd[(pwr_pin->latch - 5) * 2 + 1] |= pwr_pin->mask;
++		}
++	}
++	if (!vcc) {
++		fprintf(stderr,
++			"A 3.3 V logic test on the TL866A/CS needs V on the chip's last pin.\n");
++		return EXIT_FAILURE;
++	}
++
++	/* Everything off and all pull-ups on, then the ground pins on */
++	if (pwr_off(handle) || send_latches(handle, gnd, 3))
++		return EXIT_FAILURE;
++
++	/* Start the 3.3 V job: 3.3 V on ZIF 40 */
++	memset(msg, 0, sizeof(msg));
++	msg[0] = TL866A_START_TRANSACTION;
++	msg[1] = 0x36; /* protocol */
++	msg[2] = 0x01; /* variant */
++	msg[5] = 0x02; /* voltages */
++	msg[9] = 0x0a; /* pulse delay */
++	msg[14] = 0x08; /* code size 0x80000 */
++	if (msg_send(handle->usb_handle, msg, 48))
++		return EXIT_FAILURE;
++
++	memset(msg, 0, sizeof(msg));
++	msg[0] = TL866A_GET_STATUS;
++	msg[1] = 0x36;
++	msg[2] = 0x01;
++	if (msg_send(handle->usb_handle, msg, 5))
++		return EXIT_FAILURE;
++	memset(msg, 0, sizeof(msg));
++	if (msg_recv(handle->usb_handle, msg, sizeof(msg)))
++		return EXIT_FAILURE;
++	if (msg[9]) {
++		fprintf(stderr, "Overcurrent protection!\007\n");
++		return EXIT_FAILURE;
++	}
++	return EXIT_SUCCESS;
++}
++
+ static uint8_t *do_ic_test(minipro_handle_t *handle)
+ {
+ 	uint8_t pin_count = handle->device->package_details.pin_count;
+@@ -1317,7 +1433,22 @@ static uint8_t *do_ic_test(minipro_handle_t *handle)
+ 		return NULL;
+ 	}
+ 
+-	if (pwr_init(handle, handle->device->vectors, pin_count)) {
++	int err;
++	switch (handle->device->voltages.vcc) {
++	case 0: /* 5 V */
++		err = pwr_init(handle, handle->device->vectors, pin_count);
++		break;
++	case 1: /* 3.3 V */
++		fprintf(stderr, "Logic test at 3.3 V.\n");
++		err = pwr_init_3v3(handle, handle->device->vectors, pin_count);
++		break;
++	default:
++		fprintf(stderr,
++			"The TL866A/CS can run logic tests only at 5 V or 3.3 V.\n");
++		err = EXIT_FAILURE;
++	}
++	if (err) {
++		free(result);
+ 		return NULL;
+ 	}
+ 
+@@ -1482,6 +1613,9 @@ int tl866a_logic_ic_test(minipro_handle_t *handle)
+ 	free(result);
+ 	if (tl866a_end_transaction(handle))
+ 		return EXIT_FAILURE;
++	/* The 3.3 V job leaves the supply and ground pins on */
++	if (handle->device->voltages.vcc == 1 && pwr_off(handle))
++		return EXIT_FAILURE;
+ 	return ret;
+ }
+ 
+-- 
+2.43.0
+

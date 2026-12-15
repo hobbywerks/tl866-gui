@@ -144,6 +144,17 @@ def stamp() -> tuple:
 
 
 
+def single_test_xml(name: str, pins: int, voltage: str, vectors: list) -> str:
+    """A logicic.xml holding just one test, for --logicic (the 3.3 V copies of tests)."""
+    e = ET.Element("ic", {"name": name, "type": "5", "voltage": voltage, "pins": str(pins)})
+    for i, v in enumerate(vectors):
+        ve = ET.SubElement(e, "vector", {"id": f"{i:02d}"})
+        ve.text = " " + " ".join(v) + " "
+    return ('<?xml version="1.0" encoding="utf-8"?>\n<logicic>\n  <database type="LOGIC">\n'
+            '    <manufacturer name="Logic Ic">\n      ' + ET.tostring(e, encoding="unicode") +
+            "\n    </manufacturer>\n  </database>\n</logicic>\n")
+
+
 def merged_logicic(minipro_logicic: str) -> str | None:
     """A logicic.xml with the extra tests first and minipro's after, for --logicic.
     None if there are no extra tests (then minipro's own file is used)."""

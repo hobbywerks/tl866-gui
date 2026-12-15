@@ -34,6 +34,9 @@ modules:
         url: https://gitlab.com/DavidGriffith/minipro.git
         tag: 0.7.4
         disable-shallow-clone: true
+      # 3.3 V logic tests on the TL866A/CS (not yet in minipro; to be sent upstream)
+      - type: patch
+        path: minipro-3v3-logic.patch
 
   # Qt for Python (only the core modules the app uses).
   - name: pyside6

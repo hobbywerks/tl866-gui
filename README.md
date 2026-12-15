@@ -142,14 +142,13 @@ GALs use the **Fuses** tab: the fuse map is shown as JEDEC text with its checksu
   CD4013BE, HEF4094BP, MC14013B and 74HC4051 all find the right test. 54-series parts (e.g.
   54LS175, SN54LS175J) are the military-temperature versions of the 74-series parts, with the
   same function and DIP pinout, so they use the 74-series test (74175).
-* **Low-voltage logic is tested at 3.3 V.** Type the part number in *Select Device*: 74LV,
-  74LVC, 74LVT, 74LVX, 74ALVC, 74ALVT, 74AVC and 74AUP parts get a 3.3 V copy of the test, such as
-  "7400,7437,74132 (3.3 V)" for a 74LVC00, and never the 5 V one. The TL866A/CS can supply 3.3 V
-  only to the chip's last pin, on chips of up to 28 pins, so a chip with its supply elsewhere has
-  no 3.3 V test. 74AUC parts (2.7 V or less) get no test. 74LS, 74F, 74HC, 74HCT, 74AHC, 74AHCT,
-  74ACT and CMOS 4000 parts are tested at 5 V. In *Tools › Chip list*, type 3V3 to list the 3.3 V
-  tests. (3.3 V memory chips, such as 25-series SPI flash, aren't affected: reading and
-  programming always used the chip's own voltage.)
+* **Logic tests always run at 5 V.** The TL866A/CS can't test logic chips at a lower supply.
+  74LS, 74F, 74HC, 74HCT, 74AHC, 74AHCT, 74ACT and CMOS 4000 parts are fine. Parts rated for
+  3.6 V or less (74LVC, 74LVT, 74LVX, 74ALVC, 74ALVT, 74AVC, 74AUC and 74AUP) get no test: the
+  app says why and asks you to keep them out of the socket. Most 74LV parts (74LV-A, and NXP's
+  74LV) are rated to 5.5 V, so they get the normal test with a reminder to check the datasheet,
+  since some older 74LV parts stop at 3.6 V. (3.3 V memory chips, such as 25-series SPI flash,
+  aren't affected: reading and programming use the chip's own voltage.)
 * **Standard TTL with heavy inputs may fail when good.** The programmer can sink only a limited
   current when it drives an input low. Many original standard-TTL parts (no letters after the 74)
   have inputs that draw several times a normal load, such as the clock inputs of ripple counters
@@ -204,11 +203,9 @@ bash update-minipro.sh                  # move the Flatpak to the newest minipro
 ## Licenses
 
 * This app: GPL-3.0-or-later (see `LICENSE`).
-* The Flatpak includes **minipro 0.7.4** (GPL-3.0-or-later), built from
-  <https://gitlab.com/DavidGriffith/minipro> tag `0.7.4` with one change: the patch
-  `flatpak/minipro-3v3-logic.patch`, which lets the TL866A/CS run logic tests at 3.3 V. It comes
-  with minipro's `infoic.xml` and `logicic.xml` chip lists. The build is described in
-  `flatpak/io.github.hobbywerks.tl866-gui.yml`.
+* The Flatpak includes **minipro 0.7.4** (GPL-3.0-or-later), built unmodified from
+  <https://gitlab.com/DavidGriffith/minipro> tag `0.7.4`, with its `infoic.xml` and
+  `logicic.xml` chip lists. Its source is at that address and in `flatpak/io.github.hobbywerks.tl866-gui.yml`.
 * PySide6 and Qt are LGPL-3.0. The KDE runtime comes from Flathub.
 * The manufacturer logos in `logos/` are not covered by the GPL (see *Trademarks*).
 

@@ -222,7 +222,6 @@ def parse_logic(out: str):
     verdict = re.compile(r"Logic test (successful\.|failed: \d+ errors encountered\.)\n?")
     ok = any(m.group(1).startswith("successful") for m in verdict.finditer(out))
     out = verdict.sub("", out)
-    out = out.replace("Logic test at 3.3 V.\n", "")      # the patched minipro's note on stderr
     out = re.sub(r"\x1b\[[0-9;]*[A-Za-z]", "", out)
     pins, rows = [], []
     for line in out.splitlines():

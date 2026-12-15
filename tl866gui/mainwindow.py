@@ -445,8 +445,6 @@ class MainWindow(QMainWindow):
                     "overwrite an NVRAM's contents), so this app can't test it.")
         elif d.is_uv_eprom:
             warn = "<br>UV EPROM: it can't be erased electrically."
-        elif d.is_logic and d.voltage == "3V3":
-            warn = "<br>Low-voltage logic: this test runs at 3.3 V, not 5 V."
         self.banner.setText(f"Selected <b>{d.name}</b> ({d.package or '?'}). {where}, then close the lever.{warn}{extra}")
 
     def _enable(self):
@@ -1343,23 +1341,15 @@ class MainWindow(QMainWindow):
         if not d.is_logic:
             return
         self._ram_test = None
-        if d.voltage == "3V3":       # a 3.3 V copy of a test: its own file, as minipro's voltage="3V3"
-            os.makedirs(DATA_DIR, exist_ok=True)
-            xml = os.path.join(DATA_DIR, "logic_3v3.xml")
-            open(xml, "w").write(logicextra.single_test_xml(d.test_name, d.pins, "3V3", d.vectors))
-            args = ["--logicic", xml, "-p", d.test_name, "-T"]
-            self.log(f"The {d.base} test runs at 3.3 V.")
-        else:
-            args = ["-p", d.name, "-T"]
-            merged = logicextra.merged_logicic(self.db.logicic)     # minipro's tests plus the extra ones
-            if merged:
-                args = ["--logicic", merged] + args
+        args = ["-p", d.name, "-T"]
+        merged = logicextra.merged_logicic(self.db.logicic)     # minipro's tests plus the extra ones
+        if merged:
+            args = ["--logicic", merged] + args
         if d.source:
             self.log(f"Using the extra test for {d.base} shipped with this app.")
         if d.untested:
             self.log(f"Note: the {d.base} test is new and hasn't been checked on a real chip yet.")
-        at = " at 3.3 V" if d.voltage == "3V3" else ""
-        self._start(f"Testing {d.base}{at}…", [Step("Logic test", args, allow_fail=True)], self._logic_done)
+        self._start(f"Testing {d.base}…", [Step("Logic test", args, allow_fail=True)], self._logic_done)
 
     def _logic_done(self, ok, steps):
         out = steps[0].output

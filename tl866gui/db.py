@@ -12,11 +12,11 @@ import re
 import shutil
 import subprocess
 import xml.etree.ElementTree as ET
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field
 
 CACHE_DIR = os.path.expanduser("~/.cache/tl866-gui")
 DATA_DIR = os.path.expanduser("~/.local/share/tl866-gui")
-CACHE_VERSION = 12
+CACHE_VERSION = 10
 
 TYPE_NAMES = {1: "Memory", 2: "MCU", 3: "PLD/GAL", 4: "SRAM/NVRAM", 5: "Logic"}
 
@@ -54,7 +54,6 @@ class Device:
     desc: str = ""                               # description given in an extra logic test file
     source: str = ""                             # "", or "app" for the extra logic tests
     untested: bool = False                       # extra logic test not yet run on a real chip
-    test_name: str = ""                          # 3.3 V copy: the name of the 5 V test it copies
 
     @property
     def type_name(self) -> str:
@@ -150,26 +149,6 @@ def find_share_dir() -> str | None:
     return None
 
 
-def can_run_3v3(pins: int, vectors: list) -> bool:
-    """Whether the TL866A/CS can run this logic test at 3.3 V: its 3.3 V supply reaches only
-    ZIF 40 (the chip's last pin) and the 3.3 V job grounds ZIF 16, so at most 28 pins."""
-    from .logicextra import GND_ZIF
-    if not vectors or pins > 28 or pins % 2:
-        return False
-    for v in vectors:
-        if len(v) != pins:
-            return False
-        for k, c in enumerate(v):
-            zif = k + 1 if k < pins // 2 else 40 - (pins - 1 - k)
-            if c == "V" and zif != 40:
-                return False
-            if c == "G" and (zif not in GND_ZIF or zif in (16, 40)):
-                return False
-        if v[-1] != "V":
-            return False
-    return True
-
-
 class Database:
     def __init__(self, share_dir: str):
         self.share_dir = share_dir
@@ -209,7 +188,6 @@ class Database:
             pass
         self._parse_infoic()
         self._parse_logicic()
-        self._add_3v3_tests()
         self._index()
         try:
             with open(cache, "wb") as f:
@@ -298,18 +276,6 @@ class Database:
                         voltage=ic.get("voltage") or "5V",
                     ))
 
-    def _add_3v3_tests(self):
-        """A 3.3 V copy of every logic test the TL866A/CS can run at 3.3 V (see can_run_3v3),
-        for 74LVC, 74LV ... parts. Named "7400 (3.3 V)"; minipro gets it as voltage="3V3"."""
-        seen, copies = set(), []
-        for d in self.devices:
-            if not d.is_logic or d.name.upper() in seen:
-                continue
-            seen.add(d.name.upper())     # first one wins, as in _index
-            if d.voltage == "5V" and can_run_3v3(d.pins, d.vectors):
-                copies.append(replace(d, name=f"{d.name} (3.3 V)", voltage="3V3", test_name=d.name))
-        self.devices.extend(copies)
-
     # ---- lookups -------------------------------------------------------
     def get(self, name: str) -> Device | None:
         return self.by_name.get((name or "").upper())
@@ -324,11 +290,9 @@ class Database:
 
 # ---- search ----------------------------------------------------------------
 _MAKER_PREFIX = re.compile(r"^(SN|DM|MC|HD|MM|CD|HEF|N|S|F|UPD|MB|TC|M)(?=74|54|40|45)")
-_LOGIC_FAMILY = re.compile(r"^(74|54)(ALS|ALVC|ALVT|AHCT|AHC|ACT|AC|AVC|AUP|AUC|HCT|HC|LVC|LVT|LVX|LV|LS|AS|FCT|F|S|L|H|C|ABT|BCT)?(\d+)(?![0-9G])")      # not 74xx1G08 single gates (no DIP)
-# families rated for 3.6 V or less (74LV: some older parts): tested at 3.3 V, never at 5 V
-_LOW_VOLTAGE = re.compile(r"^(74|54)(ALVC|ALVT|AVC|AUP|LVC|LVT|LVX|LV)(\d+)")
-# rated for 2.7 V or less: below anything the TL866A/CS can supply, so no test
-_TOO_LOW = re.compile(r"^(74|54)(AUC)(\d+)")
+_LOGIC_FAMILY = re.compile(r"^(74|54)(ALS|AHCT|AHC|ACT|AC|HCT|HC|LV|LS|AS|FCT|F|S|L|H|C|ABT|BCT)?(\d+)")
+# families rated for 3.6 V or less: logic tests on the TL866A/CS always run at 5 V, so these get no test
+_LOW_VOLTAGE = re.compile(r"^(74|54)(ALVC|ALVT|AVC|AUC|AUP|LVC|LVT|LVX)(\d+)")
 
 UNSUPPORTED_HINTS = {
     "Z80": "CPU", "6502": "CPU", "6800": "CPU", "6809": "CPU", "8080": "CPU", "8085": "CPU",
@@ -370,34 +334,24 @@ def military_hint(q: str) -> str | None:
             f"with the same function and DIP pinout. It uses the {normalise(q)} test.")
 
 
-def _strip(q: str) -> str:
-    return _MAKER_PREFIX.sub("", q.upper().replace(" ", "").replace("-", ""))
+def low_voltage(q: str) -> bool:
+    """True for a 74LVC, 74LVT, 74ALVC ... part: rated for 3.6 V or less, so no 5 V logic test."""
+    return bool(_LOW_VOLTAGE.match(_MAKER_PREFIX.sub("", q.upper().replace(" ", "").replace("-", ""))))
 
 
-def logic_voltage(q: str) -> str:
-    """The supply a logic part typed in gets tested at: "3V3" for 74LVC, 74LV ... parts,
-    "none" for parts rated below 3.3 V (74AUC), "" for everything else (5 V)."""
-    s = _strip(q)
-    if _TOO_LOW.match(s):
-        return "none"
-    return "3V3" if _LOW_VOLTAGE.match(s) else ""
-
-
-def voltage_hint(q: str, found: bool = True) -> str | None:
-    """A note when a low-voltage logic part is typed in."""
-    s = _strip(q)
-    m = _TOO_LOW.match(s)
-    if m:
-        return (f"<b>{q}</b> is a 74{m.group(2)} part, rated for 2.7 V or less. The TL866A/CS can't "
-                "test logic chips below 3.3 V, so there's no test for it here. Keep it out of the socket.")
+def voltage_hint(q: str) -> str | None:
+    """A note when a low-voltage logic part is typed in: logic tests always run at 5 V."""
+    s = _MAKER_PREFIX.sub("", q.upper().replace(" ", "").replace("-", ""))
     m = _LOW_VOLTAGE.match(s)
-    if not m:
-        return None
-    if found:
-        return (f"<b>{q}</b> is a 74{m.group(2)} part, so its test runs at 3.3 V instead of 5 V.")
-    return (f"<b>{q}</b> is a 74{m.group(2)} part, which is tested at 3.3 V. The TL866A/CS can supply "
-            "3.3 V only to the chip's last pin, and this chip has no test that fits, so there's no "
-            "test for it here. Keep it out of the socket.")
+    if m:
+        return (f"<b>{q}</b> is a 74{m.group(2)} part, rated for 3.6 V or less. Logic tests on the "
+                "TL866A/CS always run at 5 V, so there's no test for it here. Keep it out of the socket.")
+    m = _LOGIC_FAMILY.match(s)
+    if m and m.group(2) == "LV":
+        return (f"<b>{q}</b> is a 74LV part. Logic tests always run at 5 V. Most 74LV parts (74LV-A, "
+                "and NXP's 74LV) are rated to 5.5 V, but some older ones only to 3.6 V: check its "
+                "datasheet before testing it.")
+    return None
 
 
 def unsupported_hint(q: str, matches: list | None = None) -> str | None:
@@ -421,12 +375,12 @@ def search(devices: list[Device], query: str, type_filter: int | None = None, li
     if not q:
         return pool[:limit], []
     nq = normalise(q)
-    lv = logic_voltage(q)            # 74LVC00: only the 3.3 V tests; 74HC00: only the 5 V ones
+    no_logic = low_voltage(q)                           # 74LVC00 etc.: don't offer the 5 V 7400 test
     # plain words ("nand", "decade counter", "flash") also search the descriptions
     words = q.split() if re.search(r"[A-Z]{3}", q) and not re.search(r"\d{3}", q) else []
     exact, prefix, sub, similar = [], [], [], []
     for d in pool:
-        if d.is_logic and (lv == "none" or (lv == "3V3") != (d.voltage == "3V3")):
+        if no_logic and d.is_logic:
             continue
         n = d.name.upper()
         b = d.base.upper()

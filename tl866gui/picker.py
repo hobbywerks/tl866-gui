@@ -259,7 +259,7 @@ class ChipPicker(QDialog):
         self.total.setText(f"IC Total: {n}" + (f"   ·   makers: {len(names) - (1 if RECENT in groups else 0)}" if q else ""))
         hint = dbmod.unsupported_hint(q, main) if q else None
         mil = dbmod.military_hint(q) if q and main else None
-        volt = dbmod.voltage_hint(q, found=bool(n)) if q else None
+        volt = dbmod.voltage_hint(q) if q else None
         if volt:
             self.hint.setText(volt)
         elif hint:

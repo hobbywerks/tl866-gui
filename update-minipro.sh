@@ -5,10 +5,6 @@
 # It updates the pin in the Flatpak manifest, raises the app's version, builds the
 # Flatpak, checks the new chip lists automatically, and then lists the hardware checks
 # and the commands to publish the release.
-# The Flatpak applies flatpak/minipro-3v3-logic.patch (3.3 V logic tests) on top of minipro.
-# If the build stops at that patch, update it for the new minipro, or remove it (and its lines
-# in the manifest) once minipro has the 3.3 V logic test. Newer minipro also spells the
-# voltage "3.3V" in logicic.xml, not "3V3": check the app's 3.3 V tests still load.
 set -eu
 DIR="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
 MANIFEST="$DIR/flatpak/io.github.hobbywerks.tl866-gui.yml"

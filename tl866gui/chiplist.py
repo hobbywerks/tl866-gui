@@ -11,7 +11,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QDialog, QDialogButtonBox, QHB
                                QComboBox, QLineEdit, QPlainTextEdit, QPushButton, QSplitter, QTableView, QVBoxLayout,
                                QWidget)
 
-from .db import TYPE_NAMES, Database, Device, logic_voltage, unsupported_hint, voltage_hint
+from .db import TYPE_NAMES, Database, Device, unsupported_hint, voltage_hint
 
 COLUMNS = ("Device", "Description", "Package", "Manufacturer", "Type", "Size", "Chip ID", "Pins")
 LOGIC_COLUMNS = ("Device", "Description", "Package", "Pins", "Supply", "Test steps", "Test")
@@ -49,7 +49,7 @@ class _Model(QAbstractTableModel):
         self.words: list[str] = []
         self.type: int | None = None
         self.sort_col, self.sort_order = 3, Qt.AscendingOrder
-        self.hay = {id(d): f"{d.name} {d.maker} {d.type_name} 0x{d.chip_id:X} {d.description} {d.voltage}"
+        self.hay = {id(d): f"{d.name} {d.maker} {d.type_name} 0x{d.chip_id:X} {d.description}"
                            f"{' extra' if d.source == 'app' else ''}".upper()
                     for d in devices}
 
@@ -257,13 +257,7 @@ class ChipListDialog(QDialog):
         total = sum(1 for d in self.model.all if typ is None or d.type == typ)
         self.count.setText(f"{n:,} of {total:,}")
         words = text.split()
-        h = None
-        if len(words) == 1:
-            if logic_voltage(words[0]) == "3V3":     # the list filters by text: say where its tests are
-                h = (f"<b>{words[0]}</b> is tested at 3.3 V. Type 3V3 to list the 3.3 V tests, or use "
-                     "Select Device, which finds the right one from the part number.")
-            else:
-                h = voltage_hint(words[0]) or unsupported_hint(words[0], self.model.devs)
+        h = (voltage_hint(words[0]) or unsupported_hint(words[0], self.model.devs)) if len(words) == 1 else None
         self.hint.setText(h or "")
         self.hint.setVisible(bool(h))
         if n:

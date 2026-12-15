@@ -14,7 +14,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QDialog, QDialogButtonBox, QHB
 from .db import TYPE_NAMES, Database, Device, unsupported_hint, voltage_hint
 
 COLUMNS = ("Device", "Description", "Package", "Manufacturer", "Type", "Size", "Chip ID", "Pins")
-LOGIC_COLUMNS = ("Device", "Description", "Package", "Pins", "Supply", "Test steps", "Test")
+LOGIC_COLUMNS = ("Device", "Description", "Package", "Pins", "Test steps", "Test")
 
 
 def _test_from(d: Device) -> str:
@@ -32,7 +32,7 @@ def _plain_desc(d: Device) -> str:
 
 def _key(d: Device, col: int, logic: bool = False):
     if logic:
-        return (d.base.upper(), _plain_desc(d).upper(), d.package, d.pins, d.voltage, len(d.vectors),
+        return (d.base.upper(), _plain_desc(d).upper(), d.package, d.pins, len(d.vectors),
                 _test_from(d))[col]
     return (d.base.upper(), d.description.upper(), d.package, d.maker.upper(), d.type_name,
             d.code_size + d.data_size, d.chip_id, d.pins)[col]
@@ -76,11 +76,11 @@ class _Model(QAbstractTableModel):
         if role == Qt.DisplayRole:
             if self.logic:
                 return (d.base.replace(",", ", "), _plain_desc(d), d.package, str(d.pins) if d.pins else "",
-                        d.voltage, str(len(d.vectors)), _test_from(d))[idx.column()]
+                        str(len(d.vectors)), _test_from(d))[idx.column()]
             return (d.base, d.description, d.package, d.maker, d.type_name, d.size_text() if not d.is_logic else "",
                     f"0x{d.chip_id:X}" if d.chip_id else "", str(d.pins) if d.pins else "")[idx.column()]
         if role == Qt.ToolTipRole:
-            if self.logic and idx.column() == 6:
+            if self.logic and idx.column() == 5:
                 return {"minipro": "Test from minipro's own logic list",
                         "Extra, tested": "Extra test shipped with this app; it has passed on a real chip",
                         "Extra, untested": "Extra test shipped with this app; not yet checked on a real chip, "
@@ -266,7 +266,7 @@ class ChipListDialog(QDialog):
             self._show()
 
     def _widths(self):
-        widths = (220, 330, 70, 50, 60, 80, 120) if self.model.logic else (160, 230, 80, 150, 80, 140, 90, 50)
+        widths = (220, 330, 70, 50, 80, 120) if self.model.logic else (160, 230, 80, 150, 80, 140, 90, 50)
         for col, w in enumerate(widths):
             self.table.setColumnWidth(col, w)
 

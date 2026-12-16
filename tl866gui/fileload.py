@@ -1,7 +1,7 @@
 """Load options: asked after a file is chosen with Open. File format, the memory area it goes
 into, which bytes of the file to take (all of them, or every 2nd or 4th byte, for images split
-across 8-bit chips on a 16- or 32-bit board), file offset, buffer address, and what to do with
-the rest of the buffer first."""
+across 8-bit chips on a 16- or 32-bit board), file offset, length, buffer address, and what to do
+with the rest of the buffer first."""
 from __future__ import annotations
 
 import os
@@ -108,6 +108,10 @@ class FileLoadOptions(QDialog):
         self.offset = QLineEdit("0")
         self.offset.textChanged.connect(lambda _: self._update())
         f.addRow("Start at file offset (hex)", self.offset)
+        self.length = QLineEdit()
+        self.length.setPlaceholderText("to the end of the file")
+        self.length.textChanged.connect(lambda _: self._update())
+        f.addRow("Bytes to read from the file (hex)", self.length)
         self.bufaddr = QLineEdit("0")
         self.bufaddr.textChanged.connect(lambda _: self._update())
         f.addRow("Put it at buffer address (hex)", self.bufaddr)
@@ -196,16 +200,20 @@ class FileLoadOptions(QDialog):
             return
         try:
             off, ba = _hex(self.offset.text()), _hex(self.bufaddr.text())
+            ln = _hex(self.length.text()) if self.length.text().strip() else None
         except ValueError:
             self.info.setText("")
             return
         _k, _l, size, take = MODE[self.mode.currentData()]
-        avail = max(0, n - off) // size * len(take)
+        span = max(0, n - off) if ln is None else min(ln, max(0, n - off))
+        avail = span // size * len(take)
         room = max(0, self._region_size() - ba)
         k = min(avail, room)
-        txt = f"The file holds 0x{n:X} bytes. This takes 0x{avail:X} bytes"
+        txt = f"The file holds 0x{n:X} bytes. This reads 0x{span:X} of them"
+        if avail != span:
+            txt += f", which give 0x{avail:X} bytes to load"
         if k:
-            txt += f" and fills buffer 0x{ba:X}–0x{ba + k - 1:X} of 0x{self._region_size():X}"
+            txt += f", into buffer 0x{ba:X}–0x{ba + k - 1:X} (of 0x{self._region_size():X})"
         if avail > room:
             txt += f"; 0x{avail - room:X} bytes don't fit and are left out"
         self.info.setText(txt + ".")
@@ -229,15 +237,18 @@ class FileLoadOptions(QDialog):
     def values(self) -> dict:
         try:
             off, ba = _hex(self.offset.text()), _hex(self.bufaddr.text())
+            ln = _hex(self.length.text()) if self.length.text().strip() else None
         except ValueError:
-            raise ValueError("The offset and the buffer address are hex numbers, e.g. 8000.")
+            raise ValueError("The offset, length and buffer address are hex numbers, e.g. 8000.")
+        if ln == 0:
+            raise ValueError("The length is 0: leave it empty to read to the end of the file.")
         if ba >= self._region_size():
             raise ValueError(f"The buffer address is past the end of this memory (0x{self._region_size():X} bytes).")
         n = self._file_len()
         if n is not None and off >= n:
             raise ValueError(f"The file offset is past the end of the file (0x{n:X} bytes).")
         return {"kind": self._kind(), "region": "data" if self.rb_data.isChecked() else "code",
-                "mode": self.mode.currentData(), "offset": off, "bufaddr": ba,
+                "mode": self.mode.currentData(), "offset": off, "length": ln, "bufaddr": ba,
                 "word_addr": self.word_addr.isVisibleTo(self) and self.word_addr.isChecked(),
                 "swap": self.swap.isVisibleTo(self) and self.swap.isChecked(), "clear": self.clear.currentData()}
 
@@ -245,4 +256,4 @@ class FileLoadOptions(QDialog):
         """A whole record file into code memory from the start: loaded by Buffer.load, which also
         places config words and EEPROM data found in the file."""
         return (v["kind"] != "bin" and v["mode"] == "all" and v["offset"] == 0 and v["bufaddr"] == 0
-                and v["region"] == "code")
+                and v["length"] is None and v["region"] == "code")

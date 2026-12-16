@@ -1,8 +1,9 @@
-"""Load part of a big image into the buffer, or save the buffer into part of a file.
+"""Save the buffer into part of a file (Save into part of a file), and the 16-bit file layout
+question asked when saving a HEX or S-record file for a word-wide chip.
 
-Made for EPROM adapters such as the 27C160/27C322 -> 27C4096 boards, where the
-big chip is programmed one 27C4096-sized chunk at a time and jumpers set the
-extra address lines.
+The chunk number helps when a big image is built from 27C4096-sized pieces read through an
+adapter with hand-set jumpers; the 27C400…27C322 entries do their banks themselves, so they get
+no jumper hint. (Partial loads are done by the Load options after Open: fileload.py.)
 """
 from __future__ import annotations
 
@@ -126,7 +127,7 @@ class PartDialog(QDialog):
         # which extra address lines the adapter jumpers must set for this chunk
         words = self.buf_size // 2 if self._wide() else self.buf_size
         first = int(math.log2(words)) if words and words & (words - 1) == 0 else None
-        if first is not None and cs == self.buf_size:
+        if first is not None and cs == self.buf_size and not getattr(self.dev, "banks", 0):
             bits = [f"A{first + i} = {'1 (on)' if (n >> i) & 1 else '0 (off)'}" for i in range(max(3, n.bit_length()))]
             self.jumpers.setText("Adapter address jumpers for this chunk: " + ", ".join(bits))
         else:
@@ -161,23 +162,6 @@ class PartDialog(QDialog):
         return {"path": p, "offset": off, "length": min(ln, self.buf_size - ba), "bufaddr": ba,
                 "swap": self.swap.isChecked(), "chunk": self.chunk.value(),
                 "word_addr": self.word_addr.isChecked() and self.word_addr.isEnabled()}
-
-
-def load_part(buf: bytearray, v: dict) -> tuple[int, str]:
-    if formats.detect(v["path"]) != "bin":
-        img = formats.read_image(v["path"], v.get("word_addr", False))
-        blob = img[v["offset"]: v["offset"] + v["length"]]
-    else:
-        with open(v["path"], "rb") as f:
-            f.seek(v["offset"])
-            blob = f.read(v["length"])
-    if v["swap"]:
-        blob = swap16(blob[: len(blob) // 2 * 2])
-    buf[v["bufaddr"]: v["bufaddr"] + len(blob)] = blob
-    note = ""
-    if len(blob) < v["length"]:
-        note = f" (the file ended early: only {len(blob)} bytes)"
-    return len(blob), note
 
 
 def save_part(buf: bytearray, v: dict) -> int:

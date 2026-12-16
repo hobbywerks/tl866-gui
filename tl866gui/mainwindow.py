@@ -25,7 +25,7 @@ from .panels import (LogicResultDialog, SelfTestDialog, SocketView, decode_confi
 from .picker import ChipPicker
 from .icons import make_icon
 from . import formats
-from .fileparts import FILE_FILTER, WordFileOptions, PartDialog, load_part, save_part
+from .fileparts import FILE_FILTER, WordFileOptions, PartDialog, save_part
 from .fileload import MODE as LOAD_MODES, FileLoadOptions, extract as extract_bytes
 from .usbsetup import UsbSetupDialog, usb_state, vendor_app_running
 from . import ramtest
@@ -256,7 +256,6 @@ class MainWindow(QMainWindow):
         self.a_find = act("&Find…", self.find, "Ctrl+F")
         self.a_findnext = act("Find &Next", self.find_next, "F3")
         self.a_goto = act("&Goto address…", self.goto, "Ctrl+G")
-        self.a_openpart = act("Open &part of a file…", self.open_part)
         self.a_savepart = act("Save &into part of a file…", self.save_part)
         self.a_copy = act("&Copy", self.copy_hex, "Ctrl+C")
         self.a_paste = act("&Paste", self.paste_hex, "Ctrl+V")
@@ -268,7 +267,7 @@ class MainWindow(QMainWindow):
                              "For 16-bit chips: swap high and low bytes all through the buffer")
         self.a_quit = act("E&xit", self.close, "Ctrl+Q")
         m = mb.addMenu("&File")
-        for a in (self.a_open, self.a_save, self.a_openpart, self.a_savepart, None, self.a_copy, self.a_paste, self.a_define, self.a_blocksave,
+        for a in (self.a_open, self.a_save, self.a_savepart, None, self.a_copy, self.a_paste, self.a_define, self.a_blocksave,
                   self.a_fill, self.a_swapbuf, self.a_clear, None, self.a_find, self.a_findnext, self.a_goto, None):
             m.addSeparator() if a is None else m.addAction(a)
         self.recent_menu = m.addMenu("Recent files")
@@ -1600,7 +1599,8 @@ class MainWindow(QMainWindow):
             img, swap, notes = r
         if swap:
             img = formats.swap16(img[: len(img) // 2 * 2])
-        part = extract_bytes(img[v["offset"]:], v["mode"])
+        end = None if v["length"] is None else v["offset"] + v["length"]
+        part = extract_bytes(img[v["offset"]:end], v["mode"])
         code = v["region"] == "code"
         self.buf.clear((v["region"],), v["clear"])
         blob = self.buf.code if code else self.buf.data
@@ -1614,8 +1614,9 @@ class MainWindow(QMainWindow):
         lead = {"ihex": "Intel HEX: ", "srec": "S-record: "}.get(v["kind"], "")
         notes.insert(0, f"{lead}{n} bytes loaded into {'code' if code else 'data'} memory"
                         + (f" at 0x{ba:X}" if ba else ""))
-        if v["offset"]:
-            notes.append(f"from file offset 0x{v['offset']:X}")
+        if v["offset"] or v["length"] is not None:
+            notes.append(f"from file offset 0x{v['offset']:X}" +
+                         (f", 0x{len(img[v['offset']:end]):X} bytes read" if v["length"] is not None else ""))
         if v["mode"] != "all":
             notes.append(LOAD_MODES[v["mode"]][1][0].lower() + LOAD_MODES[v["mode"]][1][1:])
         if v["word_addr"]:
@@ -2448,33 +2449,12 @@ class MainWindow(QMainWindow):
         self.status("Swapped the bytes of each word in the buffer", "ok")
         self.log("── Swapped the bytes of each word in the buffer")
 
-    # ---------------------------------------------------------------- partial files (EPROM adapters)
+    # ---------------------------------------------------------------- save into part of a file
     def _part_target(self):
         hv = self.hex_data if self.tabs.currentWidget() is self.hex_data else self.hex_code
         blob = self.buf.data if hv is self.hex_data else self.buf.code
         size = self.dev.code_size if hv is self.hex_code else len(blob)
         return hv, blob, size
-
-    def open_part(self):
-        if not self.dev or self.dev.type == 3 or self.dev.is_logic:
-            return
-        hv, blob, size = self._part_target()
-        dlg = PartDialog(self.dev, size, "open", self, self.settings.value("last_dir", os.path.expanduser("~")))
-        if not dlg.exec():
-            return
-        v = dlg.values()
-        try:
-            n, note = load_part(blob, v)
-        except (OSError, ValueError) as e:
-            QMessageBox.critical(self, "Open part of a file", str(e))
-            return
-        self.buf.loaded_from = f"{v['path']} [chunk {v['chunk']}]"
-        self.buf.from_chip = False
-        self._refresh_all()
-        msg = (f"Loaded 0x{n:X} bytes from {os.path.basename(v['path'])} at file offset 0x{v['offset']:X} "
-               f"into buffer 0x{v['bufaddr']:X}" + (" (bytes swapped)" if v["swap"] else "") + note)
-        self.status(msg, "ok")
-        self.log("── " + msg)
 
     def save_part(self):
         if not self.dev or self.dev.type == 3 or self.dev.is_logic:

@@ -139,17 +139,17 @@ GALs use the **Fuses** tab: the fuse map is shown as JEDEC text with its checksu
   JEDEC (`.jed`). A load summary says what went where and warns about data outside the chip.
 * **Load options:** after you choose a file to open, a dialog sets how it's loaded: the file
   format (detected, and can be changed), code or data memory (EEPROM), the file offset to start
-  from and the buffer address to load at, and what the rest of the buffer holds first (the blank
-  value, 00, FF, or what's already there). It can also take only some of the file's bytes, for a
-  program split across 8-bit chips on a 16- or 32-bit board: the even or odd bytes, bytes 0–1 or
-  2–3 of every 4, or one byte of every 4.
+  from, how many bytes to read, the buffer address to load at, and what the rest of the buffer
+  holds first (the blank value, 00, FF, or what's already there). It can also take only some of
+  the file's bytes, for a program split across 8-bit chips on a 16- or 32-bit board: the even or
+  odd bytes, bytes 0–1 or 2–3 of every 4, or one byte of every 4.
 * **16-bit chips:** the Load options also ask whether a HEX or S-record file's addresses count
   bytes (most tools) or 16-bit words, and whether to swap the bytes in each word. The app suggests
   the likely answer from the file's highest address. Saving a HEX or S-record file asks the same.
-* **Open part of a file / Save into part of a file** load a slice of a large image, or write the
-  buffer back into one: file offset, length, buffer address and byte swap. Pick a chunk
-  number, and for 16-bit chips the dialog shows which extra address lines (A18, A19, A20, …)
-  an adapter's jumpers need for that chunk.
+* **Save into part of a file** writes the buffer into a section of an existing file: file
+  offset, length, buffer address and byte swap. Pick a chunk number to set the offset, and for
+  16-bit chips on a hand-set adapter the dialog shows which extra address lines (A18, A19, A20, …)
+  its jumpers need for that chunk.
 * **Projects** (`.tl866`) store the chip, the buffer, config, fuse map and program options in one
   file.
 

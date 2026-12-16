@@ -1924,7 +1924,7 @@ class MainWindow(QMainWindow):
         self.bank_box.blockSignals(True)
         self.bank_box.clear()
         if n > 1:
-            self.bank_box.addItem(f"All {n}", 0)
+            self.bank_box.addItem(f"All banks (000000–{n * banked.BANK - 1:06X})", 0)
             for i in range(1, n + 1):
                 a, b = banked.bank_range(i)
                 self.bank_box.addItem(f"Bank {i} only ({a:06X}–{b:06X})", i)

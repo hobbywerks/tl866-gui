@@ -1,0 +1,105 @@
+# 16-bit EPROM adapters (27C400 to 27C322)
+
+The 27C400, 27C800, 27C160 and 27C322 are 16-bit UV EPROMs that aren't in minipro's TL866A/CS
+chip list. TL866 Programmer handles them through any of the common 48-pin "27C4096-style"
+adapters (the mafe72 27C160 adapter, the retro-spektro adapter, Digicool's and others). There's
+no new hardware: the app runs each 512 KB part of the chip (a *bank*) as a 27C4096 and asks
+you to change the adapter's bank setting in between.
+
+| Chip | Size | Banks |
+|---|---|---|
+| 27C400 | 512 KB (256K × 16) | 1 |
+| 27C800 | 1 MB (512K × 16) | 2 |
+| 27C160 | 2 MB (1M × 16) | 4 |
+| 27C322 | 4 MB (2M × 16) | 8 |
+
+Bank 1 is the first 512 KB of the file and the chip (addresses 000000–07FFFF), bank 2 the
+second (080000–0FFFFF), and so on.
+
+## Setting up
+
+1. Select the chip in the app (they're listed under **EPROM adapter** in the chip picker), *then*
+   fit it in the adapter: in the lowest position of the adapter's socket, pin 1 toward the lever,
+   unless the adapter's own instructions say otherwise.
+2. Set the adapter's **mode switch**. The 27C322 uses its own position; the 27C400, 27C800 and
+   27C160 use the other one. You set it once. The app reminds you when you change between the
+   27C322 and the other chips.
+3. Put the adapter in the TL866's socket at the lever end and close the lever.
+
+The chip's ID can't be read through the adapter, so the ID check is off for these chips.
+
+## Reading, verifying, blank checking and programming
+
+**Read**, **Verify**, **Blank check** and **Program** each work through all the banks as one job,
+with one progress bar and one result. Before each bank the app asks you to set the adapter to
+that bank, for example: "Set the adapter to bank 3 of 8 (the third 512 KB, addresses
+100000–17FFFF), then press Continue." **Cancel** stops cleanly. If something fails, the job stops
+and names the bank.
+
+Adapters label their banks differently: the mafe72 adapter uses DIP switches marked "part 001" to
+"part 008", the retro-spektro adapter a rotary selector R = 0 to 7, Digicool's a rotary "Bank
+Select". Bank 1 is usually R=0 or "part 001". Follow the adapter's own table.
+
+* **Program** blank-checks each bank just before writing it. That's the main safety net: if the
+  bank setting wasn't changed, the bank you just wrote isn't blank, so the app stops before
+  overwriting anything and lets you set the right bank and try again. Each bank is verified as
+  it's written.
+* **Read** compares each bank with the one before. If they're the same (and not blank), it asks
+  whether the bank setting was changed: read the bank again, or keep it if the chip holds
+  repeated copies of a smaller image. With **Read twice and compare** on, each bank is read
+  twice, which catches loose contacts. A chip with a bad contact can give data that looks
+  plausible but is wrong.
+* **Banks** (next to *Read twice and compare*): choose one bank to redo just that bank. The rest
+  of the buffer is left as it is.
+
+### Files smaller than the chip
+
+When the file is smaller than the chip, the Program dialog offers:
+
+* **Program once, leave the rest blank** (the default): only the banks the file covers are
+  written, so a 1 MB game on a 27C322 takes 2 banks, not 8.
+* **Fill the chip with copies**: the image is repeated to the end of the chip, and every bank is
+  written.
+
+For Genesis / Mega Drive files, the ROM range in the file's header (at 0x1A0) shows the game's
+real size, and the app shows it when you open the file.
+
+### Voltages
+
+The Program dialog's VPP, VDD, VCC and pulse settings are used for every bank and remembered for
+each chip. The defaults are minipro's values for the 27C4096. Adapter makers suggest **VPP
+12.5 V** and a **50 µs** pulse for these chips; some 27C160s want 100 µs.
+
+## Byte order
+
+minipro's 16-bit buffers are low byte first. Genuine dumps of these chips are already in that
+order and go in as they are. Images made for 68000 systems (Genesis / Mega Drive ROMs, Amiga
+Kickstarts, DiagROM) are usually stored high byte first, as the CPU sees them, and have to be
+byte-swapped before burning. When you open a file for one of these chips, the app looks for
+known kinds of image and suggests what to do:
+
+* **Genesis / Mega Drive:** "SEGA" at 0x100 means CPU order: swap. "ESAG" means it's already
+  swapped: use it as is.
+* **Amiga Kickstart / DiagROM:** a file that starts 11 14 is in CPU order: swap. 14 11 means
+  it's already swapped. 256 KB Kickstarts start 11 11 either way, so the app checks whether text
+  such as "AMIGA ROM" reads normally instead.
+* **SNES:** no swap (the 65816 is little-endian). But if the file is 512 bytes over a multiple of
+  1 KB, it starts with a copier header (common on `.SMC` files), and the app offers to remove it.
+* **Genesis `.SMD` files** are stored interleaved in 16 KB blocks and can't be burned as they
+  are. The app offers to convert them to a plain image.
+* **Anything else:** if text in the image reads normally in the hex view, it's probably in CPU
+  order and may need swapping. *File › Swap the bytes of each word* swaps the whole buffer.
+
+Swapping happens only when loading; the file itself isn't changed. When you save a read as a
+binary file, the app asks whether to save it in EPROM order (as on the chip) or CPU order (what
+emulators and most ROM tools expect for 68000 systems).
+
+## About the adapters
+
+* The [mafe72 adapter](https://github.com/mafe72/27c160-tl866-adapter) is open hardware (GPL v3).
+  Its A18–A20 lines have 10 kΩ pull-ups and the DIP switches pull them to ground, so a switch
+  that's ON is an address bit of 0: bank 1 is all switches ON. The README's table prints "1" for
+  a switch that's ON, which reads backwards as address bits; the pictures are right.
+* On that adapter, the 27C322 mode switch routes the shared pin (A20 on the 27C322, VPP on the
+  others) and a transistor turns the 27C4096's VPP into the 27C322's combined /OE-VPP signal (low
+  for reading, VPP for programming).

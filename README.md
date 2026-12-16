@@ -93,6 +93,18 @@ description, pin count, number of test steps and where the test comes from. Doub
   between steps and never cuts a write off half-way.
 * UV EPROMs can't be erased electrically. Use a UV eraser, then **Blank check**.
 
+## 16-bit EPROMs through an adapter (27C400 to 27C322)
+
+The 27C400, 27C800, 27C160 and 27C322 aren't in minipro's TL866A/CS chip list, but the app
+lists them (under *EPROM adapter* in the picker) and handles them through a common 48-pin
+27C4096-style adapter. Read, Verify, Blank check and Program each run over every 512 KB bank
+of the chip as one job, and the app asks you to set the adapter's bank before each one. Program
+blank-checks each bank before writing it, so a bank setting that wasn't changed stops the job
+before anything is overwritten. A *Banks* box redoes one bank. When you open a Genesis, Amiga
+or SNES image, the app checks its byte order and offers to swap it (or to remove an SNES copier
+header). *Help › 16-bit EPROM adapters* covers setup, bank prompts, byte order and
+voltages.<!-- github-only --> It's also [on GitHub](docs/EPROM-ADAPTERS.md).<!-- /github-only -->
+
 ### PIC oscillator calibration (OSCCAL) and BG bits
 
 PICs such as the 12F629/675 keep a factory calibration value in their last code word and in the
@@ -129,9 +141,9 @@ GALs use the **Fuses** tab: the fuse map is shown as JEDEC text with its checksu
   addresses count bytes (most tools) or 16-bit words, and whether to swap the bytes in each word.
   The app suggests the likely answer from the file's highest address.
 * **Open part of a file / Save into part of a file** load a slice of a large image, or write the
-  buffer back into one: file offset, length, buffer address and byte swap. For 27C160 and 27C322
-  adapters on a 27C4096 footprint, pick the chunk number, and the dialog shows which extra
-  address lines (A18, A19, A20, …) the adapter's jumpers need for that chunk.
+  buffer back into one: file offset, length, buffer address and byte swap. Pick a chunk
+  number, and for 16-bit chips the dialog shows which extra address lines (A18, A19, A20, …)
+  an adapter's jumpers need for that chunk.
 * **Projects** (`.tl866`) store the chip, the buffer, config, fuse map and program options in one
   file.
 

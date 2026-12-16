@@ -169,6 +169,7 @@ class ChipListDialog(QDialog):
         super().__init__(parent)
         self.setWindowTitle("Chip list")
         self.select_cb = select_cb
+        self.db = db
         logic = os.path.join(os.path.dirname(db.infoic), "logicic.xml")
         self.xml = _XmlIndex(db.infoic, logic)
         lay = QVBoxLayout(self)
@@ -210,6 +211,7 @@ class ChipListDialog(QDialog):
         self.raw.setFont(QFontDatabase.systemFont(QFontDatabase.FixedFont))
         self.raw.setPlaceholderText("Select a chip to see its entry in minipro's chip list.")
         self.raw_label = QLabel()
+        self.raw_label.setWordWrap(True)
         split = QSplitter(Qt.Vertical)
         split.addWidget(self.table)
         w = QWidget()
@@ -282,6 +284,15 @@ class ChipListDialog(QDialog):
         if not d:
             self.raw.clear()
             self.raw_label.clear()
+            return
+        if d.banks:       # 27C400…27C322: not in minipro's list; runs as the 27C4096, bank by bank
+            carrier = self.db.get(d.carrier)
+            block, path = self.xml.entry(carrier) if carrier else ("", "")
+            self.raw_label.setText(f"<b>{d.name}</b>: added by this app (not in minipro's chip list). It runs "
+                                   f"as the {d.carrier} through a 27C4096-style adapter, {d.banks} bank"
+                                   f"{'s' if d.banks > 1 else ''} of 512 KB. The {d.carrier} entry from "
+                                   f"{os.path.basename(path)}:")
+            self.raw.setPlainText(block or "(entry not found)")
             return
         block, path = self.xml.entry(d)
         where = " (extra tests shipped with this app)" if d.source == "app" else ""

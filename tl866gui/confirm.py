@@ -70,8 +70,8 @@ class ConfirmWrite(QDialog):
 
     def __init__(self, title: str, chip: str, areas: list[tuple[str, str, bool, bool]],
                  losses: list[str], warnings: list[str], notes: list[str], action: str, parent=None,
-                 options: "ProgramOptions | None" = None):
-        """areas: [(key, label, checked, enabled)]"""
+                 options: "ProgramOptions | None" = None, extra=None):
+        """areas: [(key, label, checked, enabled)]. extra: another widget, shown under the options."""
         super().__init__(parent)
         self.setWindowTitle(title)
         lay = QVBoxLayout(self)
@@ -92,6 +92,8 @@ class ConfirmWrite(QDialog):
         self.options = options
         if options is not None:
             lay.addWidget(options)
+        if extra is not None:
+            lay.addWidget(extra)
         if losses:
             lost = QLabel("<b>What will be lost</b><ul>" + "".join(f"<li>{x}</li>" for x in losses) + "</ul>")
             lost.setWordWrap(True)

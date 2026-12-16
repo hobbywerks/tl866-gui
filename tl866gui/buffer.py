@@ -58,16 +58,24 @@ class Buffer:
             if swap:
                 notes.append("bytes swapped in each word")
         else:
-            raw = open(path, "rb").read()
-            if swap:
-                raw = formats.swap16(raw[: len(raw) // 2 * 2])
-            n = min(len(raw), len(self.code))
-            self.code[:n] = raw[:n]
-            notes.append(f"{n} bytes loaded into code memory")
-            if len(raw) > len(self.code):
-                notes.append(f"WARNING: file is {len(raw)} bytes; {len(raw) - len(self.code)} bytes past the end of the device were ignored")
-            elif len(raw) < len(self.code):
-                notes.append(f"file is smaller than the device ({len(raw)} of {len(self.code)} bytes); the rest is unchanged")
+            return self.load_bytes(open(path, "rb").read(), path, swap)
+        self.loaded_from = path
+        self.from_chip = False
+        return notes
+
+    def load_bytes(self, raw: bytes, path: str, swap: bool = False) -> list[str]:
+        """Loads a binary image (already read from path, perhaps converted) into code memory."""
+        notes = []
+        if swap:
+            raw = formats.swap16(raw[: len(raw) // 2 * 2])
+            notes.append("bytes swapped in each word")
+        n = min(len(raw), len(self.code))
+        self.code[:n] = raw[:n]
+        notes.insert(0, f"{n} bytes loaded into code memory")
+        if len(raw) > len(self.code):
+            notes.append(f"WARNING: file is {len(raw)} bytes; {len(raw) - len(self.code)} bytes past the end of the device were ignored")
+        elif len(raw) < len(self.code):
+            notes.append(f"file is smaller than the device ({len(raw)} of {len(self.code)} bytes); the rest is unchanged")
         self.loaded_from = path
         self.from_chip = False
         return notes

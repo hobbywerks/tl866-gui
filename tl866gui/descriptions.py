@@ -382,6 +382,8 @@ def describe(dev) -> str:
         if getattr(dev, "untested", False):
             d = (d + " " if d else "") + "(untested)"
         return d
+    if getattr(dev, "banks", 0):
+        return dev.desc
     return memory_description(dev)
 
 

@@ -28,6 +28,8 @@ from . import formats
 from .fileparts import FILE_FILTER, WordFileOptions, PartDialog, load_part, save_part
 from .usbsetup import UsbSetupDialog, usb_state, vendor_app_running
 from . import ramtest
+from . import banked
+from .bankui import ask
 from . import logicextra
 from .configedit import ConfigEditor, lockout_warnings
 from .confirm import ConfirmWrite, ProgramOptions
@@ -53,6 +55,9 @@ class MainWindow(QMainWindow):
         self.runner.step_done.connect(self._step_finished)
         self.tmp = tempfile.mkdtemp(prefix="tl866gui-")
         self.on_done = None
+        self._job = None              # a 27C400…27C322 job, one adapter bank at a time
+        self._prog_scale = None       # (bank index, banks) for the progress bar during a job
+        self._img_len = None          # size of the image file opened for such a chip
         self._last_action = lambda **_k: None
         self.programmer = ""
         self.chip_maybe_in_socket = False
@@ -123,6 +128,14 @@ class MainWindow(QMainWindow):
         self.icsp_vcc.setChecked(True)
         for w in (self.opt_checkid, self.opt_twice):
             opt.addWidget(w)
+        # 27C800…27C322 through an adapter: all banks, or one bank to redo it
+        self.bank_lbl = QLabel("Banks:")
+        self.bank_box = QComboBox()
+        self.bank_box.setToolTip("Read, Verify, Blank check and Program work on every bank of the chip, "
+                                 "or on one bank only (to redo it).")
+        opt.addSpacing(20)
+        opt.addWidget(self.bank_lbl)
+        opt.addWidget(self.bank_box)
         opt.addSpacing(20)
         for w in (self.rb_zif, self.rb_icsp, self.icsp_vcc):
             opt.addWidget(w)
@@ -250,10 +263,12 @@ class MainWindow(QMainWindow):
         self.a_blocksave = act("Block save &as text…", self.block_save_text)
         self.a_fill = act("Fill &block…", self.fill_block)
         self.a_clear = act("&Clear buffer", self.clear_buffer)
+        self.a_swapbuf = act("S&wap the bytes of each word", self.swap_buffer, None, None,
+                             "For 16-bit chips: swap high and low bytes all through the buffer")
         self.a_quit = act("E&xit", self.close, "Ctrl+Q")
         m = mb.addMenu("&File")
         for a in (self.a_open, self.a_save, self.a_openpart, self.a_savepart, None, self.a_copy, self.a_paste, self.a_define, self.a_blocksave,
-                  self.a_fill, self.a_clear, None, self.a_find, self.a_findnext, self.a_goto, None):
+                  self.a_fill, self.a_swapbuf, self.a_clear, None, self.a_find, self.a_findnext, self.a_goto, None):
             m.addSeparator() if a is None else m.addAction(a)
         self.recent_menu = m.addMenu("Recent files")
         m.addSeparator()
@@ -306,6 +321,8 @@ class MainWindow(QMainWindow):
         m.addAction(act("Chip &list…", lambda: self.show_chip_list()))
         m = mb.addMenu("&Help")
         m.addAction(act("&Help", self.show_help, "F1"))
+        m.addAction(act("&16-bit EPROM adapters (27C400 to 27C322)",
+                        lambda: self.show_help("EPROM-ADAPTERS.md", "16-bit EPROM adapters")))
         m.addSeparator()
         m.addAction(act("&Project page on GitHub", lambda: self._open_url(PROJECT_URL)))
         m.addAction(act("&Report a problem…", lambda: self._open_url(PROJECT_URL + "/issues")))
@@ -349,6 +366,7 @@ class MainWindow(QMainWindow):
                 return
         self.chip_maybe_in_socket = False
         self.cfg_dirty = False
+        self._img_len = None
         self.jed_text = None
         self.avr_cal = None
         self.dev = d
@@ -375,6 +393,7 @@ class MainWindow(QMainWindow):
             self.dev_info.setText("No device selected")
             self.banner.setText("Choose a device first, then insert the chip.")
             self.socket.set_chip(0)
+            self._fill_banks()
             self.hex_code.set_data(bytearray())
             self.hex_data.set_data(bytearray())
             self.osc_box.hide()
@@ -393,7 +412,11 @@ class MainWindow(QMainWindow):
             self.dev_info.setText(f"{lead}<b>{d.maker}</b> · {d.package} · {d.type_name} · {d.size_text()}{idtxt}{ck}")
         self._banner_select()
         self._update_title()
-        self.socket.set_chip(d.pins if d.package.upper().startswith("DIP") else 0, d.base)
+        if d.banks:                                  # the adapter fills the socket like a 27C4096
+            self.socket.set_chip(40, f"{d.base} adapter")
+        else:
+            self.socket.set_chip(d.pins if d.package.upper().startswith("DIP") else 0, d.base)
+        self._fill_banks()
         marks = {}
         if self.buf.osccal:
             marks[len(self.buf.code) // 2 - 1] = "OSCCAL"
@@ -428,6 +451,14 @@ class MainWindow(QMainWindow):
         if not d:
             return
         pkg = (d.package or "").upper()
+        if d.banks:
+            self.banner.setText(
+                f"Selected <b>{d.base}</b> ({d.package}), through a 48-pin 27C4096-style adapter. Fit the chip in "
+                "the adapter now (lowest position, pin 1 toward the lever), put the adapter in the socket "
+                "at the lever end and close the lever. You'll be asked to set the adapter's bank before each "
+                "512 KB bank. UV EPROM: it can't be erased electrically. See Help › 16-bit EPROM adapters."
+                + extra)
+            return
         if self.rb_icsp.isChecked():
             where = "Connect the ICSP lead now; keep the ZIF socket empty"
         elif pkg and not pkg.startswith(("DIP", "PDIP")):
@@ -463,6 +494,8 @@ class MainWindow(QMainWindow):
         for a in (self.a_spi8, self.a_spi16, self.a_projopen):
             a.setEnabled(not busy)
         self.a_projsave.setEnabled(has)
+        self.a_swapbuf.setEnabled(has and d.wide16)
+        self.bank_box.setEnabled(not busy)
         self.a_select.setEnabled(not busy)
         self.dev_btn.setEnabled(not busy)
         self.cancel_btn.setEnabled(busy)
@@ -598,7 +631,11 @@ class MainWindow(QMainWindow):
 
     def _step_progress(self, pct):
         n = max(1, len(self.runner.steps))
-        self.progress.setValue(int((self.runner.i * 100 + pct) / n))
+        v = (self.runner.i * 100 + pct) / n
+        if self._prog_scale:                          # one bank of a 27C400…27C322 job
+            k, total = self._prog_scale
+            v = (k * 100 + v) / total
+        self.progress.setValue(int(v))
 
     def _step_finished(self, i, step):
         import time
@@ -643,13 +680,28 @@ class MainWindow(QMainWindow):
             self.runner.cancel(kill=True)
 
     def _all_done(self, ok, steps):
-        self.progress.setValue(100 if ok else self.progress.value())
+        if ok and self._prog_scale:
+            k, total = self._prog_scale
+            self.progress.setValue(int((k + 1) * 100 / total))
+        else:
+            self.progress.setValue(100 if ok else self.progress.value())
         cb, self.on_done = self.on_done, None
         was_writing, self.writing = getattr(self, "writing", False), False
         self._enable()
+        job = self._job
         if not ok and not self.runner.cancelled and self._hardware_problem(steps, was_writing):
+            if job is not None:                       # a bank job stops here
+                self._job = self._prog_scale = None
+                self.status(f"Bank {job['bank']}: " + self.status_line.text(), "bad")
             return
         if self.runner.cancelled:
+            if job is not None:
+                self._job = self._prog_scale = None
+                if was_writing:
+                    self.status(f"Stopped during bank {job['bank']}: that bank may be only partly written", "bad")
+                else:
+                    self.status(f"Canceled during bank {job['bank']}", "bad")
+                return
             if was_writing:
                 done = sum(1 for s in steps if s.exit_code is not None)
                 self.status(f"Stopped after {done} of {len(steps)} phases: the chip may be only partly written", "bad")
@@ -747,6 +799,8 @@ class MainWindow(QMainWindow):
     def do_read(self, check_id: bool | None = None):
         if not self.dev:
             return
+        if self.dev.banks:
+            return self._banked_read()
         self._last_was_write = False
         self._last_action = self.do_read
         osc = self.buf.osccal
@@ -889,6 +943,8 @@ class MainWindow(QMainWindow):
     def do_verify(self, check_id: bool | None = None):
         if not self.dev:
             return
+        if self.dev.banks:
+            return self._banked_verify()
         self._last_action = self.do_verify
         if self.dev.type == 3:
             jp = self._write_jed()
@@ -924,6 +980,8 @@ class MainWindow(QMainWindow):
     def do_blank(self, check_id: bool | None = None):
         if not self.dev:
             return
+        if self.dev.banks:
+            return self._banked_blank()
         self._last_action = self.do_blank
         self._start(f"Blank-checking {self.dev.base}…", [Step("Blank check", self._base_args(check_id=check_id) + ["-b"])],
                     self._blank_done)
@@ -989,6 +1047,8 @@ class MainWindow(QMainWindow):
         d = self.dev
         if not d or self.runner.busy():
             return
+        if d.banks:
+            return self._banked_program()
         cfg = self.db.config_for(d)
         has_cfg = bool(self.buf.config) and bool(cfg and (cfg.fuses or cfg.locks or cfg.num_uids))
         cfg_default = self.cfg_dirty or d.is_pic or (self.buf.loaded_from.lower().endswith(".hex") and has_cfg)
@@ -1098,11 +1158,12 @@ class MainWindow(QMainWindow):
         """VPP/VDD/VCC/pulse from minipro's chip list (minipro -d)."""
         cache = getattr(self, "_volt_cache", {})
         self._volt_cache = cache
-        if self.dev.name in cache:
-            return cache[self.dev.name]
+        name = self.dev.carrier or self.dev.name       # a 27C322 etc. runs as the 27C4096
+        if name in cache:
+            return cache[name]
         out = ""
         try:
-            out = subprocess.run([minipro_exe() or "minipro"] + flatpak_args(["-d", self.dev.name]),
+            out = subprocess.run([minipro_exe() or "minipro"] + flatpak_args(["-d", name]),
                                  stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=10).stdout
         except Exception:
             pass
@@ -1112,7 +1173,7 @@ class MainWindow(QMainWindow):
             m = re.search(pat, out)
             if m:
                 v[key] = m.group(1)
-        cache[self.dev.name] = v
+        cache[name] = v
         return v
 
     def _program_steps(self, sel: set[str]):
@@ -1493,6 +1554,12 @@ class MainWindow(QMainWindow):
             return
         target = self.hex_data if self.tabs.currentWidget() is self.hex_data else None
         kind = formats.detect(path)
+        if self.dev.banks and kind == "bin":
+            try:
+                self._open_banked_bin(path)
+            except OSError as e:
+                QMessageBox.critical(self, "Open failed", str(e))
+            return
         word_addr = swap = False
         if self.dev.wide16 and kind != "bin":
             dlg = WordFileOptions(path, self.dev.code_size, "open", self)
@@ -1560,6 +1627,16 @@ class MainWindow(QMainWindow):
                 return
         elif "data" in flt:
             self.buf.save_bin(path, "data")
+        elif self.dev.banks:
+            swap = self._banked_save_swap()
+            if swap is None:
+                return
+            try:
+                with open(path, "wb") as f:
+                    f.write(formats.swap16(bytes(self.buf.code)) if swap else bytes(self.buf.code))
+            except OSError as e:
+                QMessageBox.critical(self, "Save failed", str(e))
+                return
         else:
             self.buf.save_bin(path, "code")
         self._add_recent(path)
@@ -1791,6 +1868,469 @@ class MainWindow(QMainWindow):
         open(path, "w").write(f"{self.dev.name}  0x{a:X}-0x{a + len(vals) - 1:X}\n" + "\n".join(lines) + "\n")
         self.status(f"Saved {len(vals)} {'words' if hv.word_mode else 'bytes'} as text: {path}", "ok")
 
+    # ---------------------------------------------------------------- 27C400…27C322 via an adapter
+    # minipro runs each 512 KB bank as a 27C4096; the user sets the adapter's bank in between.
+    def _fill_banks(self):
+        d = self.dev
+        n = d.banks if d else 0
+        self.bank_box.blockSignals(True)
+        self.bank_box.clear()
+        if n > 1:
+            self.bank_box.addItem(f"All {n}", 0)
+            for i in range(1, n + 1):
+                a, b = banked.bank_range(i)
+                self.bank_box.addItem(f"Bank {i} only ({a:06X}–{b:06X})", i)
+        self.bank_box.blockSignals(False)
+        self.bank_lbl.setVisible(n > 1)
+        self.bank_box.setVisible(n > 1)
+
+    def _one_bank(self) -> int:
+        """The bank chosen for one-bank mode, or 0 for all banks."""
+        return (self.bank_box.currentData() or 0) if self.dev and self.dev.banks > 1 else 0
+
+    def _bank_args(self, write: bool = False) -> list[str]:
+        # -x skips the ID check, but minipro refuses it for a write: -y only lets a mismatch through
+        return ["-p", self.dev.carrier, "-y" if write else "-x"]
+
+    def _bank_file(self, n: int) -> str:
+        a, _ = banked.bank_range(n)
+        p = os.path.join(self.tmp, f"bank{n}.bin")
+        with open(p, "wb") as f:
+            f.write(bytes(self.buf.code[a:a + banked.BANK]))
+        return p
+
+    def _mode_switch_ok(self) -> bool:
+        """The 27C322 and the other three use different positions of the adapter's mode switch.
+        Remind the user when the kind of chip changes from last time (and on the first use)."""
+        d = self.dev
+        kind = banked.kind_of(d.base)
+        last = self.settings.value("adapter/kind", "")
+        if last == kind:
+            return True
+        if kind == "322":
+            txt = ("The <b>27C322</b> needs the adapter's mode switch in its <b>27C322</b> position. "
+                   "(The 27C400, 27C800 and 27C160 use the other position.)")
+        else:
+            txt = (f"The <b>{d.base}</b> needs the adapter's mode switch in the position for the 27C400, "
+                   "27C800 and 27C160, <b>not</b> the 27C322 position.")
+        lead = ("This chip uses a different adapter mode than the last one. " if last else "")
+        r = ask(self, "Adapter mode switch", lead + txt + "<br><br>Check the switch, then press Continue.",
+                [("go", "Continue"), ("cancel", "Cancel")], default="go",
+                small="This reminder appears only when you change between the 27C322 and the other chips. "
+                      "A wrong setting shows up at once anyway: the first bank's blank check or verify fails.")
+        if r != "go":
+            self.status("Canceled", "")
+            return False
+        self.settings.setValue("adapter/kind", kind)
+        return True
+
+    def _bank_prompt(self, n: int, job: dict) -> bool:
+        d = self.dev
+        first = job["i"] == 0
+        lead = f"<b>{job['verb']} {d.base}</b>"
+        if len(job["banks"]) > 1:
+            lead += f" · step {job['i'] + 1} of {len(job['banks'])}"
+        r = ask(self, f"{d.base}: set the adapter's bank",
+                f"{lead}<br><br>Set the adapter to <b>{banked.bank_words(n, d.banks)}</b>, then press Continue.",
+                [("go", "Continue"), ("cancel", "Cancel")], default="go",
+                small=("Adapters label their banks differently. Bank 1 is usually R=0 on a rotary selector, or "
+                       "\"part 001\" on DIP switches." if first or n == 1 else ""))
+        return r == "go"
+
+    def _bank_job(self, verb: str, banks: list[int], steps_fn, done_fn, finish_fn, write: bool = False):
+        """Runs steps_fn(n) for each bank n, after a prompt to set the adapter. done_fn(n, ok, steps)
+        returns "next", "again" (prompt for the same bank again) or "stop"."""
+        if not self._mode_switch_ok():
+            return
+        self._job = {"verb": verb, "banks": banks, "i": 0, "bank": banks[0], "steps": steps_fn,
+                     "done": done_fn, "finish": finish_fn, "write": write}
+        self.chip_maybe_in_socket = True
+        self.log(f"── {verb} {self.dev.base}: " + (f"bank {banks[0]}" if len(banks) == 1 else
+                                                     f"banks {banks[0]}–{banks[-1]}") + f" of {self.dev.banks}")
+        self._job_next()
+
+    def _job_next(self):
+        j = self._job
+        if j is None:
+            return
+        if j["i"] >= len(j["banks"]):
+            self._job = self._prog_scale = None
+            j["finish"]()
+            return
+        n = j["bank"] = j["banks"][j["i"]]
+        if not self._bank_prompt(n, j):
+            self._job = self._prog_scale = None
+            done = j["banks"][:j["i"]]
+            if j["write"] and done:
+                self.status(f"Stopped before bank {n}. Bank(s) {', '.join(map(str, done))} were written; "
+                            "the rest weren't.", "bad")
+            else:
+                self.status(f"Stopped before bank {n}", "")
+            self.log(f"   Stopped before bank {n}.")
+            return
+        self._prog_scale = (j["i"], len(j["banks"]))
+        self._start(f"{j['verb']} {self.dev.base}, bank {n} of {self.dev.banks}…", j["steps"](n),
+                    self._job_bank_done, write=j["write"])
+
+    def _job_bank_done(self, ok, steps):
+        j = self._job
+        if j is None:
+            return
+        r = j["done"](j["bank"], ok, steps)
+        if r == "next":
+            j["i"] += 1
+        if r in ("next", "again"):
+            QTimer.singleShot(0, self._job_next)
+        else:
+            self._job = self._prog_scale = None
+
+    def _job_banks(self, upto: int | None = None) -> list[int]:
+        one = self._one_bank()
+        return [one] if one else list(range(1, (upto or self.dev.banks) + 1))
+
+    @staticmethod
+    def _fail_addr(out: str):
+        """(byte address, file value, chip value) from minipro's verify/blank message, or None.
+        minipro gives a byte offset into the bank, also for 16-bit chips."""
+        m = re.search(r"(?:Verification )?failed at address 0x([0-9A-Fa-f]+): File=0x([0-9A-Fa-f]+), "
+                      r"Device=0x([0-9A-Fa-f]+)", out)
+        return (int(m.group(1), 16), m.group(2).upper(), m.group(3).upper()) if m else None
+
+    def _show_bank_addr(self, n: int, byte_addr: int):
+        a = banked.bank_range(n)[0] + byte_addr
+        self.tabs.setCurrentWidget(self.hex_code)
+        self.hex_code.goto(a // 2 if self.hex_code.word_mode else a)
+
+    def _addr_text(self, n: int, byte_addr: int) -> str:
+        a = banked.bank_range(n)[0] + byte_addr
+        return f"word 0x{a // 2:06X} (byte 0x{a:06X})"
+
+    # ---- read
+    def _banked_read(self):
+        banks = self._job_banks()
+        twice = self.opt_twice.isChecked()
+        got: dict[int, bytes] = {}
+
+        def steps(n):
+            for f in glob.glob(os.path.join(self.tmp, f"rbank{n}_*")):
+                os.remove(f)
+            st = [Step(f"Read bank {n}", self._bank_args() + ["-r", f"rbank{n}_1.bin"])]
+            if twice:
+                st.append(Step(f"Second read of bank {n} for comparison",
+                               self._bank_args() + ["-r", f"rbank{n}_2.bin"]))
+            return st
+
+        def done(n, ok, st):
+            if not ok:
+                self.status(f"Read of bank {n} failed: see the log. The buffer has NOT been changed.", "bad")
+                return "stop"
+            try:
+                a = open(os.path.join(self.tmp, f"rbank{n}_1.bin"), "rb").read()
+                b = open(os.path.join(self.tmp, f"rbank{n}_2.bin"), "rb").read() if twice else a
+            except OSError:
+                self.status(f"Bank {n}: the read finished but no data came back", "bad")
+                return "stop"
+            if len(a) != banked.BANK:
+                self.status(f"Bank {n}: the read came back {len(a)} bytes long, not 512 KB", "bad")
+                return "stop"
+            if a != b:
+                bad = next(i for i in range(len(a)) if a[i] != b[i])
+                diff = sum(1 for x, y in zip(a, b) if x != y)
+                self.log(f"   Bank {n}: the two reads DISAGREE: {diff} byte(s), first at {self._addr_text(n, bad)}")
+                r = ask(self, "Reads disagree",
+                        f"The two reads of <b>bank {n}</b> don't match ({diff} byte(s) differ, the first at "
+                        f"{self._addr_text(n, bad)}).<br><br>This is almost always a bad contact: check the chip "
+                        "is pressed fully into the adapter and the adapter into the socket, clean the pins, "
+                        "then read the bank again.",
+                        [("again", f"Read bank {n} again"), ("cancel", "Stop")], default="again",
+                        small="The buffer has not been changed.")
+                return "again" if r == "again" else "stop"
+            if twice:
+                self.log(f"   Bank {n}: both reads match.")
+            prev = got.get(n - 1)
+            if prev is not None and a == prev and not banked.is_blank(a):
+                self.log(f"   Bank {n} reads the same as bank {n - 1}.")
+                r = ask(self, "Same as the previous bank",
+                        f"<b>Bank {n}</b> reads exactly the same as bank {n - 1}.<br><br>If the adapter's bank "
+                        "setting wasn't changed, set it to bank "
+                        f"{n} and read the bank again. If the chip was programmed with repeated copies of a "
+                        "smaller image, this is normal: keep it and carry on.",
+                        [("again", f"Read bank {n} again"), ("next", "Keep it and carry on"), ("cancel", "Stop")],
+                        default="again")
+                if r is None:
+                    self.status(f"Stopped at bank {n}. The buffer has NOT been changed.", "")
+                    return "stop"
+                if r == "again":
+                    return "again"
+            got[n] = a
+            if banked.is_blank(a):
+                self.log(f"   Bank {n} is blank (all FF).")
+            return "next"
+
+        def finish():
+            for n, data in got.items():
+                off = banked.bank_range(n)[0]
+                self.buf.code[off:off + banked.BANK] = data
+            self.buf.from_chip = True
+            self.buf.loaded_from = f"chip ({self.dev.base})"
+            self._img_len = None
+            self._refresh_all()
+            which = f"bank {banks[0]}" if len(banks) == 1 else f"all {len(banks)} banks"
+            msg = f"Read OK: {which} · checksum 0x{self.buf.checksum():08X}"
+            blank = [n for n in banks if banked.is_blank(got[n])]
+            if len(blank) == len(banks):
+                msg += " · blank (or the chip isn't making contact: no ID check is possible through the adapter)"
+            elif blank:
+                msg += f" · blank bank(s): {', '.join(map(str, blank))}"
+            if len(banks) == 1 and self.dev.banks > 1:
+                msg += " (the other banks in the buffer are unchanged)"
+            self.status(msg, "ok")
+            self.log("   " + msg)
+
+        self._last_was_write = False
+        self._bank_job("Reading", banks, steps, done, finish)
+
+    # ---- verify
+    def _banked_verify(self):
+        banks = self._job_banks()
+
+        def steps(n):
+            return [Step(f"Verify bank {n}", self._bank_args() + ["-m", self._bank_file(n)])]
+
+        def done(n, ok, st):
+            if ok:
+                return "next"
+            f = self._fail_addr("".join(s.output for s in st))
+            if f:
+                self.status(f"Verify FAILED in bank {n} at {self._addr_text(n, f[0])}: buffer 0x{f[1]}, "
+                            f"chip 0x{f[2]}", "bad")
+                self._show_bank_addr(n, f[0])
+            else:
+                self.status(f"Verify of bank {n} failed: see the log", "bad")
+            return "stop"
+
+        def finish():
+            which = f"Bank {banks[0]} matches" if len(banks) == 1 else "The chip matches"
+            self.status(f"Verify OK: {which} the buffer", "ok")
+
+        self._bank_job("Verifying", banks, steps, done, finish)
+
+    # ---- blank check
+    def _banked_blank(self):
+        banks = self._job_banks()
+
+        def steps(n):
+            return [Step(f"Blank check bank {n}", self._bank_args() + ["-b"])]
+
+        def done(n, ok, st):
+            if ok:
+                return "next"
+            f = self._fail_addr("".join(s.output for s in st))
+            where = f": {self._addr_text(n, f[0])} reads 0x{f[2]}" if f else ""
+            self.status(f"NOT blank: bank {n}{where}", "bad")
+            self.log(f"   Bank {n} is NOT blank{where}.")
+            return "stop"
+
+        def finish():
+            self.status("The chip is blank" if len(banks) > 1 or self.dev.banks == 1 else
+                        f"Bank {banks[0]} is blank", "ok")
+
+        self._bank_job("Blank-checking", banks, steps, done, finish)
+
+    # ---- program
+    def _banked_program(self):
+        d = self.dev
+        size = d.code_size
+        one = self._one_bank()
+        used = banked.used_banks(self.buf.code)
+        img = self._img_len if self._img_len and self._img_len < size else 0
+        saved = self.settings.value(f"progopts/{d.name}", {}) or {}
+        saved = saved if isinstance(saved, dict) else {}
+        b = lambda k, dflt: str(saved.get(k, dflt)).lower() in ("true", "1")
+        optlist = [("blank", "Blank check each bank before writing it", b("blank", True)),
+                   ("verify", "Verify after programming", b("verify", True))]
+        start = {k: str(saved["chosen_" + k]) for k in ("vpp", "vdd", "vcc", "pulse") if saved.get("chosen_" + k)}
+        opts_w = ProgramOptions(optlist, self._eprom_defaults(), start=start)
+        extra, rb_once, rb_copies = None, None, None
+        if not one and (used < d.banks or img):
+            extra = QGroupBox("The file is smaller than the chip")
+            gl = QVBoxLayout(extra)
+            rb_once = QRadioButton(f"Program once, leave the rest blank (bank{'s 1–' if used > 1 else ' '}{used} "
+                                   f"of {d.banks})")
+            gl.addWidget(rb_once)
+            if img:
+                n_copies = (size + img - 1) // img
+                rb_copies = QRadioButton(f"Fill the chip with copies ({n_copies} copies of the "
+                                         f"{img // 1024:,} KB image; all {d.banks} banks)")
+                gl.addWidget(rb_copies)
+                (rb_copies if b("copies", False) else rb_once).setChecked(True)
+            else:
+                rb_once.setChecked(True)
+        if one:
+            what = f"Bank {one} only ({banked.bank_words(one, d.banks)})"
+        else:
+            what = f"Code memory ({d.size_text()})"
+        notes = [f"Buffer: {self.buf.loaded_from or 'typed in / blank'} · checksum 0x{self.buf.checksum():08X}",
+                 "Before each bank you're asked to set the adapter's bank. With the blank check on, a bank "
+                 "setting that wasn't changed stops the job before anything is overwritten, because the bank "
+                 "just written isn't blank.",
+                 "The minipro defaults above are its values for the 27C4096. Adapter makers suggest VPP "
+                 "12.5 V and a 50 µs pulse for these chips (some 27C160s want 100 µs). The settings above "
+                 "are used for every bank and remembered for this chip."]
+        dlg = ConfirmWrite("Program", f"{d.base} (through the adapter)", [("code", what, True, True)],
+                           self._write_losses({"code"}), [], notes, "Program", self, options=opts_w, extra=extra)
+        if not dlg.exec():
+            return
+        o = self._prog_opts = opts_w.get()
+        copies = rb_copies is not None and rb_copies.isChecked()
+        keep = {k: v for k, v in o.items() if isinstance(v, bool) or k.startswith("chosen_")}
+        if rb_once is not None:
+            keep["copies"] = copies
+        self.settings.setValue(f"progopts/{d.name}", keep)
+        if copies:
+            n_copies = banked.fill_copies(self.buf.code, img)
+            self._refresh_all()
+            self.log(f"   Buffer filled with {n_copies} copies of the {img:,}-byte image.")
+            banks = list(range(1, d.banks + 1))
+        else:
+            banks = self._job_banks(used)
+        self._last_action = lambda check_id=None: self.do_program()
+        self._last_was_write = True
+        volts = [x for k in ("vpp", "vdd", "vcc", "pulse") if k in o for x in ("-o", f"{k}={o[k]}")]
+        written: list[int] = []
+
+        def steps(n):
+            st = []
+            if o.get("blank", True):
+                st.append(Step(f"Blank check bank {n}", self._bank_args() + ["-b"]))
+            st.append(Step(f"Write{' and verify' if o.get('verify', True) else ''} bank {n}",
+                           self._bank_args(write=True) + ["-w", self._bank_file(n)] + volts +
+                           ([] if o.get("verify", True) else ["-v"])))
+            return st
+
+        def done(n, ok, st):
+            if ok:
+                written.append(n)
+                return "next"
+            self._history(f"program banks {banks[0]}-{banks[-1]} (failed in bank {n})", False, st)
+            failed = next((s.label for s in st if s.exit_code not in (0, None)), "")
+            if failed.startswith("Blank check"):
+                f = self._fail_addr("".join(s.output for s in st))
+                where = f": {self._addr_text(n, f[0])} reads 0x{f[2]}" if f else ""
+                prev = (f"If the adapter is still set to bank {written[-1]}, that's the bank you just wrote. "
+                        if written else "")
+                r = ask(self, f"Bank {n} isn't blank",
+                        f"<b>Bank {n} isn't blank</b>{where}, so nothing was written to it.<br><br>{prev}"
+                        f"Check the adapter is set to bank {n} and try again. If it is, the chip needs "
+                        "erasing (UV) first.",
+                        [("again", f"Try bank {n} again"), ("cancel", "Stop")], default="again")
+                if r == "again":
+                    return "again"
+                self.status(f"Stopped at bank {n}: it isn't blank, so it wasn't written" +
+                            (f". Bank(s) {', '.join(map(str, written))} were written." if written else "."), "bad")
+                return "stop"
+            f = self._fail_addr("".join(s.output for s in st))
+            if f:
+                self.status(f"Bank {n}: verify FAILED at {self._addr_text(n, f[0])} (wanted 0x{f[1]}, "
+                            f"chip has 0x{f[2]})", "bad")
+                self._show_bank_addr(n, f[0])
+            else:
+                self.status(f"Writing bank {n} failed: see the log", "bad")
+            return "stop"
+
+        def finish():
+            self._history(f"program banks {banks[0]}-{banks[-1]}", True, [])
+            which = (f"bank {banks[0]}" if len(banks) == 1 else f"banks {banks[0]}–{banks[-1]}") + f" of {d.banks}"
+            rest = " (the rest left blank)" if banks[-1] < d.banks and not one else ""
+            self.status(f"Programming successful: {which}{rest} · checksum 0x{self.buf.checksum():08X}", "ok")
+
+        self._bank_job("Programming", banks, steps, done, finish, write=True)
+
+    # ---- files
+    def _open_banked_bin(self, path: str) -> bool:
+        """Opens a binary image for a 27C400…27C322, checking its byte order and headers.
+        Returns False if the user canceled."""
+        raw = open(path, "rb").read()
+        name = os.path.basename(path)
+        notes_pre = []
+        adv = banked.check_file(raw)
+        known = adv.swap is not None or adv.smd      # recognized before any header was removed
+        if adv.smd:
+            r = ask(self, "Interleaved .SMD file", f"<b>{name}</b>: {adv.text}",
+                    [("convert", "Convert it"), ("cancel", "Cancel")], default="convert")
+            if r != "convert":
+                return False
+            raw = banked.smd_to_bin(raw)
+            notes_pre.append(".SMD file converted to a plain image")
+            adv = banked.check_file(raw)
+        if adv.strip:
+            r = ask(self, "Copier header", f"<b>{name}</b>: {adv.text}<br><br>Remove the first 512 bytes?",
+                    [("strip", "Remove it"), ("keep", "Keep it"), ("cancel", "Cancel")],
+                    default="strip" if adv.swap is not None else "keep")
+            if r is None:
+                return False
+            if r == "strip":
+                raw = raw[adv.strip:]
+                notes_pre.append("512-byte copier header removed")
+                adv = banked.check_file(raw)
+        swap = False
+        if adv.swap is not None and not adv.strip:
+            size_note = ""
+            if adv.real_size and adv.real_size != len(raw):
+                size_note = (f"<br><br>Its header gives the game's ROM range as 000000–{adv.real_size - 1:06X} "
+                             f"({adv.real_size // 1024:,} KB); the file is {len(raw) // 1024:,} KB.")
+            if adv.swap:
+                r = ask(self, "Byte order", f"<b>{name}</b> looks like a {adv.what}. {adv.text}{size_note}",
+                        [("swap", "Swap the bytes"), ("asis", "Use it as is"), ("cancel", "Cancel")],
+                        default="swap",
+                        small="minipro's 16-bit buffers are low byte first. Swapping is done only on loading; "
+                              "the file itself isn't changed.")
+                if r is None:
+                    return False
+                swap = r == "swap"
+            else:
+                self.log(f"   {name}: {adv.what}. {adv.text}")
+        notes = self.buf.load_bytes(raw, path, swap)
+        self._img_len = len(raw)
+        notes = notes_pre + notes
+        if adv.real_size:
+            notes.append(f"header: ROM 000000–{adv.real_size - 1:06X}")
+        if adv.swap is None and not known:
+            notes.append("byte order not recognized: if text reads normally in the hex view, the image is "
+                         "probably in CPU order and may need swapping (File › Swap the bytes of each word)")
+        self._add_recent(path)
+        self._refresh_all()
+        self.status(f"Loaded {name}: " + "; ".join(n for n in notes if not n.startswith(("WARNING", "byte order"))),
+                    "ok")
+        self.log(f"── Loaded {path}\n   " + "\n   ".join(notes))
+        warns = [n for n in notes if n.startswith("WARNING")]
+        if warns:
+            QMessageBox.warning(self, "File doesn't fit", "\n".join(warns))
+        return True
+
+    def _banked_save_swap(self) -> bool | None:
+        """Asks which byte order a saved image should have. None = canceled."""
+        adv = banked.check_file(bytes(self.buf.code[:0x40000]))
+        cpu = adv.swap is False                      # it's a 68000 image in EPROM order
+        r = ask(self, "Byte order of the saved file",
+                "Save the image in <b>EPROM order</b> (as it is on the chip, low byte first) or in "
+                "<b>CPU order</b> (bytes swapped in each word, high byte first)?<br><br>"
+                + (f"This looks like a {adv.what}. Emulators and most ROM tools expect those in CPU order."
+                   if cpu else "Images for 68000 systems (Genesis, Amiga) are usually kept in CPU order; "
+                   "others as they are."),
+                [("swap", "CPU order (swapped)"), ("asis", "EPROM order"), ("cancel", "Cancel")],
+                default="swap" if cpu else "asis")
+        return None if r is None else r == "swap"
+
+    def swap_buffer(self):
+        if not self.dev or not self.dev.wide16:
+            return
+        self.buf.code[:] = formats.swap16(bytes(self.buf.code))
+        self.buf.from_chip = False
+        self._refresh_all()
+        self.status("Swapped the bytes of each word in the buffer", "ok")
+        self.log("── Swapped the bytes of each word in the buffer")
+
     # ---------------------------------------------------------------- partial files (EPROM adapters)
     def _part_target(self):
         hv = self.hex_data if self.tabs.currentWidget() is self.hex_data else self.hex_code
@@ -1923,16 +2463,18 @@ class MainWindow(QMainWindow):
         self.status(f"Project opened: {os.path.basename(path)} · {d.base}", "ok")
 
     # ---------------------------------------------------------------- help
-    def show_help(self):
+    def show_help(self, doc: str = "README.md", title: str = "Help"):
         from PySide6.QtWidgets import QTextBrowser
         here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-        p = next((x for x in (os.path.join(here, "README.md"), "/app/share/doc/tl866gui/README.md") if os.path.exists(x)), None)
+        places = ((os.path.join(here, "README.md"), "/app/share/doc/tl866gui/README.md") if doc == "README.md" else
+                  (os.path.join(here, "docs", doc), "/app/share/doc/tl866gui/" + doc))
+        p = next((x for x in places if os.path.exists(x)), None)
         dlg = QDialog(self)
-        dlg.setWindowTitle("Help")
+        dlg.setWindowTitle(title)
         lay = QVBoxLayout(dlg)
         tb = QTextBrowser()
         tb.setOpenExternalLinks(True)
-        text = open(p).read() if p else "README.md not found."
+        text = open(p).read() if p else f"{doc} not found."
         # the README's screenshots are for the GitHub page; they aren't shipped with the app
         text = "\n".join(l for l in text.splitlines() if not l.lstrip().startswith("!["))
         # parts marked github-only (links to pages that aren't shipped with the app)

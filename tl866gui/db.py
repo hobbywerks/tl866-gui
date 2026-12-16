@@ -54,6 +54,8 @@ class Device:
     desc: str = ""                               # description given in an extra logic test file
     source: str = ""                             # "", or "app" for the extra logic tests
     untested: bool = False                       # extra logic test not yet run on a real chip
+    banks: int = 0                               # 27C400…27C322 through an adapter: 512 KB banks
+    carrier: str = ""                            # ...and the chip minipro runs as for each bank
 
     @property
     def type_name(self) -> str:
@@ -198,8 +200,18 @@ class Database:
 
     def _index(self):
         self.by_name = {}
+        self._add_banked()
         for d in self.devices:               # first one wins, as in minipro
             self.by_name.setdefault(d.name.upper(), d)
+
+    def _add_banked(self):
+        """27C400…27C322 (through a 27C4096-style adapter): not in minipro's TL866A/CS list, so
+        added here, after the cache, built on the 27C4096's entry."""
+        from . import banked
+        self.devices = [d for d in self.devices if not getattr(d, "banks", 0)]
+        carrier = next((d for d in self.devices if d.name.upper() == banked.CARRIER.upper()), None)
+        if carrier is not None:
+            self.devices.extend(banked.devices(carrier))
 
     def _parse_infoic(self):
         root = ET.parse(self.infoic).getroot()

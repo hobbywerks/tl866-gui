@@ -20,7 +20,7 @@ offset. Bank 1 is the first 512 KB: words 000000–03FFFF, file bytes 000000–0
 the second (words 040000–07FFFF, file bytes 080000–0FFFFF), and so on. The *Banks* box shows
 word addresses.
 
-![A 27C160 selected, with bank 1 read into the buffer](screenshots/27c160-adapter.png)
+![A 27C160 with bank 1 read into the buffer and both reads matching](screenshots/27c160-adapter.png)
 
 ## Setting up
 

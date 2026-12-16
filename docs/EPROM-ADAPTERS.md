@@ -6,12 +6,12 @@ adapters (the mafe72 27C160 adapter, the retro-spektro adapter, Digicool's and o
 no new hardware: the app runs each 512 KB part of the chip (a *bank*) as a 27C4096 and asks
 you to change the adapter's bank setting in between.
 
-| Chip | Size | Banks |
-|---|---|---|
-| 27C400 | 512 KB (256K × 16) | 1 |
-| 27C800 | 1 MB (512K × 16) | 2 |
-| 27C160 | 2 MB (1M × 16) | 4 |
-| 27C322 | 4 MB (2M × 16) | 8 |
+| Chip | Size | Address range (bytes) | Banks |
+|---|---|---|---|
+| 27C400 | 512 KB (256K × 16) | 000000–07FFFF | 1 |
+| 27C800 | 1 MB (512K × 16) | 000000–0FFFFF | 2 |
+| 27C160 | 2 MB (1M × 16) | 000000–1FFFFF | 4 |
+| 27C322 | 4 MB (2M × 16) | 000000–3FFFFF | 8 |
 
 Bank 1 is the first 512 KB of the file and the chip (addresses 000000–07FFFF), bank 2 the
 second (080000–0FFFFF), and so on.

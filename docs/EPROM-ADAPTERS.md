@@ -101,6 +101,14 @@ Swapping happens only when loading; the file itself isn't changed. When you save
 binary file, the app asks whether to save it in EPROM order (as on the chip) or CPU order (high
 byte first, what emulators and most ROM tools expect for such images).
 
+### 32-bit images (HI and LO chips)
+
+A 32-bit ROM image can be split into the two 16-bit chips a board uses for it, usually labelled
+HI and LO: in the Load options, choose *Bytes 0–1 of every 4* for one chip and *Bytes 2–3 of
+every 4* for the other. In an image stored high byte first (68000-family systems), bytes 0–1 are
+the HI half. The byte-order check above still applies: any swap is done on the whole image
+before it's split, so each half comes out in the order the chip needs.
+
 ## About the adapters
 
 * The [mafe72 adapter](https://github.com/mafe72/27c160-tl866-adapter) is open hardware (GPL v3).

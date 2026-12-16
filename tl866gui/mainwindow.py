@@ -1946,13 +1946,15 @@ class MainWindow(QMainWindow):
                        "\"part 001\" on DIP switches." if first or n == 1 else ""))
         return r == "go"
 
-    def _bank_job(self, verb: str, banks: list[int], steps_fn, done_fn, finish_fn, write: bool = False):
+    def _bank_job(self, verb: str, banks: list[int], steps_fn, done_fn, finish_fn, write: bool = False,
+                  diag=None):
         """Runs steps_fn(n) for each bank n, after a prompt to set the adapter. done_fn(n, ok, steps)
-        returns "next", "again" (prompt for the same bank again) or "stop"."""
+        returns "next", "again" (prompt for the same bank again), "stop", or "diag": re-read the bank
+        and call diag(n, Diagnosis or None), which returns one of the others."""
         if not self._mode_switch_ok():
             return
         self._job = {"verb": verb, "banks": banks, "i": 0, "bank": banks[0], "steps": steps_fn,
-                     "done": done_fn, "finish": finish_fn, "write": write}
+                     "done": done_fn, "finish": finish_fn, "write": write, "diag": diag}
         self.chip_maybe_in_socket = True
         self.log(f"── {verb} {self.dev.base}: " + (f"bank {banks[0]}" if len(banks) == 1 else
                                                      f"banks {banks[0]}–{banks[-1]}") + f" of {self.dev.banks}")
@@ -1986,12 +1988,50 @@ class MainWindow(QMainWindow):
         if j is None:
             return
         r = j["done"](j["bank"], ok, steps)
+        self._job_result(r)
+
+    def _job_result(self, r: str):
+        j = self._job
+        n = j["bank"]
+        if r == "diag":                     # re-read the bank as it is now, to find out why it failed
+            p = os.path.join(self.tmp, f"diag{n}.bin")
+            if os.path.exists(p):
+                os.remove(p)
+            self._start(f"Bank {n} didn't verify: reading it again to find out why…",
+                        [Step(f"Re-read bank {n}", self._bank_args() + ["-r", f"diag{n}.bin"])],
+                        self._job_diag_done)
+            return
         if r == "next":
             j["i"] += 1
         if r in ("next", "again"):
             QTimer.singleShot(0, self._job_next)
         else:
             self._job = self._prog_scale = None
+
+    def _job_diag_done(self, ok, steps):
+        j = self._job
+        if j is None:
+            return
+        n = j["bank"]
+        data = None
+        if ok:
+            try:
+                data = open(os.path.join(self.tmp, f"diag{n}.bin"), "rb").read()
+            except OSError:
+                pass
+        diag = banked.diagnose(data, self.buf.code, n, self.dev.banks, j.get("fail")) if data else None
+        if diag:
+            self.log(f"   Bank {n}: {diag.short}.")
+        self._job_result(j["diag"](n, diag))
+
+    def _verify_fail_info(self, n: int, steps) -> str:
+        """Remembers where a bank's verify failed (for the diagnosis) and describes it."""
+        f = self._fail_addr("".join(s.output for s in steps))
+        self._job["fail"] = (f[0], int(f[2], 16) & 0xFF) if f else None
+        if f:
+            self._show_bank_addr(n, f[0])
+            return f" at {self._addr_text(n, f[0])}: the buffer has 0x{f[1]}, the chip 0x{f[2]}"
+        return ""
 
     def _job_banks(self, upto: int | None = None) -> list[int]:
         one = self._one_bank()
@@ -2109,20 +2149,31 @@ class MainWindow(QMainWindow):
         def done(n, ok, st):
             if ok:
                 return "next"
-            f = self._fail_addr("".join(s.output for s in st))
-            if f:
-                self.status(f"Verify FAILED in bank {n} at {self._addr_text(n, f[0])}: buffer 0x{f[1]}, "
-                            f"chip 0x{f[2]}", "bad")
-                self._show_bank_addr(n, f[0])
-            else:
+            where[n] = self._verify_fail_info(n, st)
+            if not where[n] and not re.search(r"Verification failed", "".join(s.output for s in st)):
                 self.status(f"Verify of bank {n} failed: see the log", "bad")
+                return "stop"
+            return "diag"
+
+        def diag(n, d):
+            head = f"Verify FAILED in bank {n}{where[n]}"
+            if d is None:
+                self.status(head + ". Reading it again failed too: see the log.", "bad")
+                return "stop"
+            r = ask(self, f"Bank {n} didn't verify", f"<b>{head}.</b><br><br>{d.text}",
+                    [("again", f"Verify bank {n} again"), ("cancel", "Stop")], default="again")
+            if r == "again":
+                return "again"
+            self.status(f"{head}. Cause: {d.short}", "bad")
             return "stop"
+
+        where: dict[int, str] = {}
 
         def finish():
             which = f"Bank {banks[0]} matches" if len(banks) == 1 else "The chip matches"
             self.status(f"Verify OK: {which} the buffer", "ok")
 
-        self._bank_job("Verifying", banks, steps, done, finish)
+        self._bank_job("Verifying", banks, steps, done, finish, diag=diag)
 
     # ---- blank check
     def _banked_blank(self):
@@ -2228,11 +2279,11 @@ class MainWindow(QMainWindow):
             failed = next((s.label for s in st if s.exit_code not in (0, None)), "")
             if failed.startswith("Blank check"):
                 f = self._fail_addr("".join(s.output for s in st))
-                where = f": {self._addr_text(n, f[0])} reads 0x{f[2]}" if f else ""
+                at = f": {self._addr_text(n, f[0])} reads 0x{f[2]}" if f else ""
                 prev = (f"If the adapter is still set to bank {written[-1]}, that's the bank you just wrote. "
                         if written else "")
                 r = ask(self, f"Bank {n} isn't blank",
-                        f"<b>Bank {n} isn't blank</b>{where}, so nothing was written to it.<br><br>{prev}"
+                        f"<b>Bank {n} isn't blank</b>{at}, so nothing was written to it.<br><br>{prev}"
                         f"Check the adapter is set to bank {n} and try again. If it is, the chip needs "
                         "erasing (UV) first.",
                         [("again", f"Try bank {n} again"), ("cancel", "Stop")], default="again")
@@ -2241,14 +2292,42 @@ class MainWindow(QMainWindow):
                 self.status(f"Stopped at bank {n}: it isn't blank, so it wasn't written" +
                             (f". Bank(s) {', '.join(map(str, written))} were written." if written else "."), "bad")
                 return "stop"
-            f = self._fail_addr("".join(s.output for s in st))
-            if f:
-                self.status(f"Bank {n}: verify FAILED at {self._addr_text(n, f[0])} (wanted 0x{f[1]}, "
-                            f"chip has 0x{f[2]})", "bad")
-                self._show_bank_addr(n, f[0])
-            else:
-                self.status(f"Writing bank {n} failed: see the log", "bad")
+            where[n] = self._verify_fail_info(n, st)
+            if where[n] or re.search(r"Verification failed", "".join(s.output for s in st)):
+                return "diag"
+            self.status(f"Writing bank {n} failed: see the log", "bad")
             return "stop"
+
+        def diag(n, d):
+            head = f"Bank {n} was written but didn't verify{where[n]}"
+            if d is None:
+                self.status(head + ". Reading it again failed too: see the log.", "bad")
+                return "stop"
+            if d.kind == "match":            # written correctly after all
+                r = ask(self, f"Bank {n} is correct after all",
+                        f"<b>{head}.</b><br><br>A second read matches the buffer, so the bank is written "
+                        "correctly; the failed verify was a one-off, most likely a moment of bad contact.",
+                        [("next", "Carry on" if n != banks[-1] else "Finish"), ("cancel", "Stop")],
+                        default="next")
+                if r == "next":
+                    written.append(n)
+                    return "next"
+                self.status(f"Stopped after bank {n} (written correctly)", "")
+                return "stop"
+            text = d.text
+            if d.kind == "differs":
+                text = (f"A second read gives the same result: {d.short.split(';')[0]}. Some cells didn't "
+                        "take the data. You can write the bank again over itself: choose it under "
+                        "<b>Banks</b> and untick <b>Blank check each bank before writing it</b>. If it "
+                        "still fails, the chip needs erasing, or a longer pulse (100 µs).")
+            elif d.kind == "bank":
+                text += (f" <b>Careful:</b> the data was then written to bank {d.other_bank}'s place on the "
+                         "chip, which may need erasing.")
+            ask(self, f"Bank {n} didn't verify", f"<b>{head}.</b><br><br>{text}", [("cancel", "Close")])
+            self.status(f"{head}. Cause: {d.short}", "bad")
+            return "stop"
+
+        where: dict[int, str] = {}
 
         def finish():
             self._history(f"program banks {banks[0]}-{banks[-1]}", True, [])
@@ -2256,7 +2335,7 @@ class MainWindow(QMainWindow):
             rest = " (the rest left blank)" if banks[-1] < d.banks and not one else ""
             self.status(f"Programming successful: {which}{rest} · checksum 0x{self.buf.checksum():08X}", "ok")
 
-        self._bank_job("Programming", banks, steps, done, finish, write=True)
+        self._bank_job("Programming", banks, steps, done, finish, write=True, diag=diag)
 
     # ---- files
     def _open_banked_bin(self, path: str) -> bool:

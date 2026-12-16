@@ -49,6 +49,13 @@ Select". Bank 1 is usually R=0 or "part 001". Follow the adapter's own table.
   repeated copies of a smaller image. With **Read twice and compare** on, each bank is read
   twice, which catches loose contacts. A chip with a bad contact can give data that looks
   plausible but is wrong.
+* **When a bank doesn't verify**, the app reads it again at once and works out why: the chip
+  matches another bank of the buffer (the adapter is set to that bank), an address or data line
+  reads wrong all the time (a pin that isn't making contact), the chip gives different data each
+  time (a bad contact), or the bank really differs. A one-off failure, where the second read
+  matches, is almost always a moment of bad contact. You can then verify the bank again without
+  starting over. When it happens during Program and some cells didn't take the data, you can
+  write that bank again over itself: choose it under *Banks* and untick the blank check.
 * **Banks** (next to *Read twice and compare*): choose one bank to redo just that bank. The rest
   of the buffer is left as it is.
 

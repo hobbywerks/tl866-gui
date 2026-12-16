@@ -189,3 +189,105 @@ def check_file(raw: bytes) -> Advice:
         a.text += "No SNES header was found after it, though, so check before removing it."
         return a
     return Advice()
+
+
+# ---- why a bank didn't verify -----------------------------------------------------------------
+def _ndiff(a: bytes, b: bytes) -> int:
+    """Number of bytes that differ (a and b the same length)."""
+    n = len(a)
+    x = (int.from_bytes(a, "little") ^ int.from_bytes(b, "little")).to_bytes(n, "little")
+    return n - x.count(0)
+
+
+def _line_model(want: bytes, k: int, high: bool) -> bytes:
+    """What the chip would give back if word address line A<k> were stuck at 0 (or 1)."""
+    s = 2 << k                                   # bytes per half period of A<k>
+    if high:
+        return b"".join(want[o + s:o + 2 * s] * 2 for o in range(0, len(want), 2 * s))
+    return b"".join(want[o:o + s] * 2 for o in range(0, len(want), 2 * s))
+
+
+@dataclass
+class Diagnosis:
+    kind: str           # "match", "bank", "blank", "address", "data", "unstable", "differs"
+    text: str           # for the dialog (HTML allowed)
+    short: str          # for the status line and the log
+    other_bank: int = 0
+
+
+def diagnose(got: bytes, code: bytes | bytearray, n: int, banks: int,
+             fail: tuple[int, int] | None = None) -> Diagnosis:
+    """Compares a re-read of bank n (got) with the buffer (code, all banks) after a failed verify.
+    fail: (byte offset, chip value) that the failed verify reported, if known."""
+    a = (n - 1) * BANK
+    want = bytes(code[a:a + BANK])
+    got = bytes(got[:BANK])
+    reseat = ("Press the chip fully into the adapter and the adapter into the socket, clean the pins, "
+              "and try again.")
+    if got == want:
+        return Diagnosis("match", (
+            "A second read of the bank matches the buffer, so the failed verify was a one-off. With the "
+            "adapter's bank setting unchanged in between, that's almost always a moment of bad contact. "
+            + reseat), "a second read matches the buffer: a one-off, most likely bad contact")
+    nd = _ndiff(got, want)
+    for m in range(1, banks + 1):                # the adapter is on another bank
+        if m == n:
+            continue
+        other = bytes(code[(m - 1) * BANK:m * BANK])
+        if other != want and (got == other or _ndiff(got, other) * 100 < nd):
+            return Diagnosis("bank", (
+                f"The chip's data matches <b>bank {m}</b> of the buffer, not bank {n}: the adapter is "
+                f"probably set to bank {m}. Set it to bank {n} and try again."),
+                f"the chip gives bank {m}'s data: the adapter is probably set to bank {m}", m)
+    if is_blank(got):
+        return Diagnosis("blank", (
+            "The bank reads blank (all FF). Either it isn't programmed, or the chip isn't being read: "
+            "check the adapter is set to the right bank, its mode switch is in the right position for "
+            "this chip, and the chip and adapter are seated. " + reseat),
+            "the bank reads blank (all FF)")
+    if got.count(0) == len(got):
+        return Diagnosis("blank", "The bank reads all 00: the chip isn't being read. " + reseat,
+                         "the bank reads all 00")
+    tol = max(0, nd // 100)                      # a line that's only nearly always wrong still counts
+    for k in range(18):                          # word address lines A0–A17 inside the bank
+        for high in (False, True):
+            if _ndiff(got, _line_model(want, k, high)) <= tol:
+                lvl = 1 if high else 0
+                return Diagnosis("address", (
+                    f"The data fits <b>address line A{k} reading as {lvl}</b> all the time: that pin "
+                    "isn't making contact (or is shorted). " + reseat),
+                    f"address line A{k} reads as {lvl}: a contact problem")
+    x = (int.from_bytes(got, "little") ^ int.from_bytes(want, "little")).to_bytes(len(got), "little")
+    lo = hi = 0
+    for v in set(x[0::2]):
+        lo |= v
+    for v in set(x[1::2]):
+        hi |= v
+    mask = lo | (hi << 8)
+    if mask and mask & (mask - 1) == 0 and nd >= 4:   # one bit, wrong in more than a stray byte or two
+        b = mask.bit_length() - 1
+        half = got[0::2] if b < 8 else got[1::2]
+        bit = 1 << (b % 8)
+        ones = sum(1 for v in set(half) if v & bit)
+        how = ("stuck at 1" if ones and all(v & bit for v in set(half)) else
+               "stuck at 0" if not ones else "wrong")
+        return Diagnosis("data", (
+            f"Only <b>data line D{b}</b> is wrong ({how}); every other bit matches. That pin isn't "
+            "making contact (or is shorted). " + reseat),
+            f"data line D{b} is {how}: a contact problem")
+    if fail is not None:
+        off, val = fail
+        now = got[off] if off < len(got) else None
+        if now is not None and now != val:
+            return Diagnosis("unstable", (
+                f"The chip gives different data each time it's read (byte 0x{off:X} read 0x{val:02X} "
+                f"in the verify and 0x{now:02X} now). That's a bad contact. " + reseat),
+                "the chip gives different data on each read: bad contact")
+    first = next(i for i in range(len(got)) if got[i] != want[i])
+    return Diagnosis("differs", (
+        f"A second read gives the same kind of result: {nd:,} bytes of the bank differ from the buffer, "
+        f"the first at word 0x{(a + first) // 2:06X} (byte 0x{a + first:06X}). It isn't another bank or "
+        "a single address or data line, so the chip doesn't hold the buffer's data here: it may "
+        "have been programmed with something else, or need erasing. A bad contact on several pins "
+        "can also do this."),
+        f"{nd:,} bytes differ; not a bank setting or a single line")

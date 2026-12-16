@@ -16,6 +16,8 @@ you to change the adapter's bank setting in between.
 Bank 1 is the first 512 KB of the file and the chip (addresses 000000–07FFFF), bank 2 the
 second (080000–0FFFFF), and so on.
 
+![A 27C160 selected, with bank 1 read into the buffer](screenshots/27c160-adapter.png)
+
 ## Setting up
 
 1. Select the chip in the app (they're listed under **EPROM adapter** in the chip picker), *then*

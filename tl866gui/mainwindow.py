@@ -959,6 +959,12 @@ class MainWindow(QMainWindow):
                               self.buf.write_area_file(self.tmp, "data")]))
         self._start(f"Verifying {self.dev.base} against the buffer…", steps, self._verify_done)
 
+    @staticmethod
+    def _fail_where(addr: int, hv) -> str:
+        """minipro's failing address is a byte offset, also for 16-bit chips and PICs, whose hex view
+        counts words: give the word address the view shows, with the byte offset."""
+        return f"word 0x{addr // 2:X} (byte 0x{addr:X})" if hv.word_mode else f"0x{addr:X}"
+
     def _verify_done(self, ok, steps):
         if ok:
             self.status("Verify OK: the chip matches the buffer", "ok")
@@ -969,10 +975,12 @@ class MainWindow(QMainWindow):
         m = re.search(r"Verification failed at address 0x([0-9A-Fa-f]+): File=0x([0-9A-Fa-f]+), Device=0x([0-9A-Fa-f]+)", out)
         if m:
             addr = int(m.group(1), 16)
-            self.status(f"Verify FAILED at 0x{addr:X}: buffer 0x{m.group(2)}, chip 0x{m.group(3)}", "bad")
-            hv = self.hex_code if steps[-1].label == "Verify code" or len(steps) == 1 else self.hex_data
+            failed = next((s for s in steps if s.exit_code not in (0, None)), steps[-1])
+            hv = self.hex_data if failed.label == "Verify data" else self.hex_code
+            self.status(f"Verify FAILED at {self._fail_where(addr, hv)}: buffer 0x{m.group(2)}, "
+                        f"chip 0x{m.group(3)}", "bad")
             self.tabs.setCurrentWidget(hv)
-            hv.goto(addr)
+            hv.goto(addr // 2 if hv.word_mode else addr)
         else:
             self.status("Verify failed: see the log", "bad")
 
@@ -1234,7 +1242,8 @@ class MainWindow(QMainWindow):
                             "(UV for an EPROM) or untick 'Blank check before programming'.", "bad")
                 return
             if m:
-                self.status(f"{failed}: verify FAILED at 0x{int(m.group(1), 16):X} "
+                hv = self.hex_data if "data" in failed else self.hex_code
+                self.status(f"{failed}: verify FAILED at {self._fail_where(int(m.group(1), 16), hv)} "
                             f"(wanted 0x{m.group(2)}, chip has 0x{m.group(3)})", "bad")
             else:
                 self.status(f"{failed} failed: see the log", "bad")

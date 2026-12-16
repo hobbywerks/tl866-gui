@@ -23,6 +23,15 @@ class Buffer:
         self.loaded_from = ""
         self.from_chip = False
 
+    def clear(self, areas: tuple[str, ...], how: str):
+        """how: 'blank' (the chip's erased value), '00' or 'ff'; anything else leaves them alone."""
+        for area in areas:
+            blob = self.code if area == "code" else self.data
+            if how == "blank":
+                blob[:] = self._blank(len(blob)) if area == "code" else b"\xff" * len(blob)
+            elif how in ("00", "ff"):
+                blob[:] = bytes([0 if how == "00" else 0xFF]) * len(blob)
+
     def _blank(self, size: int) -> bytes:
         if self.dev and self.dev.word_mode:
             return b"\xff\x3f" * (size // 2)
@@ -41,14 +50,14 @@ class Buffer:
         return self.code[-2] | (self.code[-1] << 8)
 
     # ---- files -----------------------------------------------------------
-    def load(self, path: str, word_addr: bool = False, swap: bool = False) -> list[str]:
+    def load(self, path: str, word_addr: bool = False, swap: bool = False, kind: str | None = None) -> list[str]:
         """Loads .bin, Intel HEX or S-record into the buffer. Returns notes for the user.
         word_addr: record addresses are 16-bit word addresses.  swap: swap the bytes
         of each 16-bit word (for word-wide EPROM images stored high byte first)."""
         notes = []
-        kind = formats.detect(path)
+        kind = kind or formats.detect(path)
         if kind != "bin":
-            mem = formats.read_records(path, word_addr)
+            mem = formats.read_records(path, word_addr, kind)
             if swap:
                 mem = {a ^ 1: v for a, v in mem.items()}
             notes = self._load_mem(mem)

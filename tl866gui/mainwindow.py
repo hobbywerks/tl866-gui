@@ -26,6 +26,7 @@ from .picker import ChipPicker
 from .icons import make_icon
 from . import formats
 from .fileparts import FILE_FILTER, WordFileOptions, PartDialog, load_part, save_part
+from .fileload import MODE as LOAD_MODES, FileLoadOptions, extract as extract_bytes
 from .usbsetup import UsbSetupDialog, usb_state, vendor_app_running
 from . import ramtest
 from . import banked
@@ -1561,38 +1562,75 @@ class MainWindow(QMainWindow):
             n = len(re.findall(r"(?m)(?:^|\*)\s*L\d+", self.jed_text))
             self.status(f"Loaded {os.path.basename(path)}: fuse map with {n} fuse block(s), checksum {self._jed_checksum()}", "ok")
             return
-        target = self.hex_data if self.tabs.currentWidget() is self.hex_data else None
-        kind = formats.detect(path)
-        if self.dev.banks and kind == "bin":
-            try:
-                self._open_banked_bin(path)
-            except OSError as e:
-                QMessageBox.critical(self, "Open failed", str(e))
+        region = "data" if self.tabs.currentWidget() is self.hex_data else "code"
+        dlg = FileLoadOptions(path, self.dev, region, self, banked_bin_check=bool(self.dev.banks))
+        if not dlg.exec():
             return
-        word_addr = swap = False
-        if self.dev.wide16 and kind != "bin":
-            dlg = WordFileOptions(path, self.dev.code_size, "open", self)
-            if not dlg.exec():
-                return
-            word_addr, swap = dlg.values()
+        v = dlg.values()
         try:
-            if target is not None and kind == "bin":
-                raw = open(path, "rb").read()
-                n = min(len(raw), len(self.buf.data))
-                self.buf.data[:n] = raw[:n]
-                notes = [f"{n} bytes loaded into data memory"]
-            else:
-                notes = self.buf.load(path, word_addr, swap)
+            notes = self._load_file(path, v, dlg.plain(v))
         except Exception as e:
             QMessageBox.critical(self, "Open failed", str(e))
             return
+        if notes is None:                    # canceled in a file check
+            return
         self._add_recent(path)
         self._refresh_all()
-        self.status(f"Loaded {os.path.basename(path)}: " + "; ".join(n for n in notes if not n.startswith("WARNING")), "ok")
+        self.status(f"Loaded {os.path.basename(path)}: " +
+                    "; ".join(n for n in notes if not n.startswith(("WARNING", "byte order"))), "ok")
         self.log(f"── Loaded {path}\n   " + "\n   ".join(notes))
         warns = [n for n in notes if n.startswith("WARNING")]
         if warns:
             QMessageBox.warning(self, "File doesn't fit", "\n".join(warns))
+
+    def _load_file(self, path: str, v: dict, plain: bool) -> list[str] | None:
+        """Loads a file with the Load options v. Returns notes for the user, or None if canceled."""
+        self._img_len = None
+        if plain:          # a whole HEX/S-record file: every record goes where its address says
+            self.buf.clear(("code", "data"), v["clear"])
+            notes = self.buf.load(path, v["word_addr"], v["swap"], v["kind"])
+            return notes + self._clear_note(v["clear"])
+        img = formats.read_image(path, v["word_addr"], v["kind"])
+        notes = []
+        swap = v["swap"]
+        if self.dev.banks and v["kind"] == "bin" and v["region"] == "code":
+            r = self._banked_checks(img, os.path.basename(path))
+            if r is None:
+                return None
+            img, swap, notes = r
+        if swap:
+            img = formats.swap16(img[: len(img) // 2 * 2])
+        part = extract_bytes(img[v["offset"]:], v["mode"])
+        code = v["region"] == "code"
+        self.buf.clear((v["region"],), v["clear"])
+        blob = self.buf.code if code else self.buf.data
+        ba = v["bufaddr"]
+        n = max(0, min(len(part), len(blob) - ba))
+        blob[ba:ba + n] = part[:n]
+        self.buf.loaded_from = path
+        self.buf.from_chip = False
+        if self.dev.banks and code and ba == 0:
+            self._img_len = n
+        lead = {"ihex": "Intel HEX: ", "srec": "S-record: "}.get(v["kind"], "")
+        notes.insert(0, f"{lead}{n} bytes loaded into {'code' if code else 'data'} memory"
+                        + (f" at 0x{ba:X}" if ba else ""))
+        if v["offset"]:
+            notes.append(f"from file offset 0x{v['offset']:X}")
+        if v["mode"] != "all":
+            notes.append(LOAD_MODES[v["mode"]][1][0].lower() + LOAD_MODES[v["mode"]][1][1:])
+        if v["word_addr"]:
+            notes.append("record addresses read as word addresses")
+        if swap:
+            notes.append("bytes swapped in each word")
+        if len(part) > n:
+            notes.append(f"WARNING: {len(part) - n} bytes past the end of the "
+                         f"{'code' if code else 'data'} memory were ignored")
+        return notes + (self._clear_note(v["clear"]) if n < len(blob) else [])
+
+    @staticmethod
+    def _clear_note(how: str) -> list[str]:
+        return {"blank": ["the rest of the buffer is blank"], "00": ["the rest of the buffer is 00"],
+                "ff": ["the rest of the buffer is FF"]}.get(how, ["the rest of the buffer is unchanged"])
 
     def save_file(self):
         if not self.dev:
@@ -2338,11 +2376,9 @@ class MainWindow(QMainWindow):
         self._bank_job("Programming", banks, steps, done, finish, write=True, diag=diag)
 
     # ---- files
-    def _open_banked_bin(self, path: str) -> bool:
-        """Opens a binary image for a 27C400…27C322, checking its byte order and headers.
-        Returns False if the user canceled."""
-        raw = open(path, "rb").read()
-        name = os.path.basename(path)
+    def _banked_checks(self, raw: bytes, name: str):
+        """Checks a binary image for a 27C400…27C322: interleaving, copier header, byte order.
+        Returns (image, swap, notes) or None if the user canceled."""
         notes_pre = []
         adv = banked.check_file(raw)
         known = adv.swap is not None or adv.interleaved   # recognized before any header was removed
@@ -2350,7 +2386,7 @@ class MainWindow(QMainWindow):
             r = ask(self, "Interleaved file", f"<b>{name}</b>: {adv.text}",
                     [("convert", "Convert it"), ("cancel", "Cancel")], default="convert")
             if r != "convert":
-                return False
+                return None
             raw = banked.deinterleave(raw)
             notes_pre.append("interleaved file converted to a plain image")
             adv = banked.check_file(raw)
@@ -2359,7 +2395,7 @@ class MainWindow(QMainWindow):
                     [("strip", "Remove it"), ("keep", "Keep it"), ("cancel", "Cancel")],
                     default="strip" if adv.swap is not None else "keep")
             if r is None:
-                return False
+                return None
             if r == "strip":
                 raw = raw[adv.strip:]
                 notes_pre.append("512-byte copier header removed")
@@ -2377,27 +2413,17 @@ class MainWindow(QMainWindow):
                         small="minipro's 16-bit buffers are low byte first. Swapping is done only on loading; "
                               "the file itself isn't changed.")
                 if r is None:
-                    return False
+                    return None
                 swap = r == "swap"
             else:
                 self.log(f"   {name}: {adv.text}")
-        notes = self.buf.load_bytes(raw, path, swap)
-        self._img_len = len(raw)
-        notes = notes_pre + notes
+        notes = list(notes_pre)
         if adv.real_size:
             notes.append(f"header: ROM 000000–{adv.real_size - 1:06X}")
         if adv.swap is None and not known:
             notes.append("byte order not recognized: if text reads normally in the hex view, the image is "
                          "probably in CPU order and may need swapping (File › Swap the bytes of each word)")
-        self._add_recent(path)
-        self._refresh_all()
-        self.status(f"Loaded {name}: " + "; ".join(n for n in notes if not n.startswith(("WARNING", "byte order"))),
-                    "ok")
-        self.log(f"── Loaded {path}\n   " + "\n   ".join(notes))
-        warns = [n for n in notes if n.startswith("WARNING")]
-        if warns:
-            QMessageBox.warning(self, "File doesn't fit", "\n".join(warns))
-        return True
+        return raw, swap, notes
 
     def _banked_save_swap(self) -> bool | None:
         """Asks which byte order a saved image should have. None = canceled."""

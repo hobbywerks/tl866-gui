@@ -93,12 +93,13 @@ def parse_srec(text: str) -> list[tuple[int, bytes]]:
     return recs
 
 
-def read_records(path: str, word_addr: bool = False) -> dict[int, int]:
+def read_records(path: str, word_addr: bool = False, kind: str | None = None) -> dict[int, int]:
     """Sparse {byte_address: value} map from an Intel HEX or S-record file.
     With word_addr, each record's address is a word address (byte address = 2x);
-    the bytes of a record follow on consecutively from there."""
+    the bytes of a record follow on consecutively from there. kind: 'ihex' or 'srec' to
+    override what detect() finds."""
     text = open(path, encoding="ascii", errors="replace").read()
-    recs = parse_srec(text) if detect(path) == "srec" else parse_ihex(text)
+    recs = parse_srec(text) if (kind or detect(path)) == "srec" else parse_ihex(text)
     k = 2 if word_addr else 1
     mem: dict[int, int] = {}
     for a, data in recs:
@@ -117,11 +118,12 @@ def to_image(mem: dict[int, int]) -> bytes:
     return bytes(img)
 
 
-def read_image(path: str, word_addr: bool = False) -> bytes:
-    """Flat image of any supported file (gaps in record files are 0xFF)."""
-    if detect(path) == "bin":
+def read_image(path: str, word_addr: bool = False, kind: str | None = None) -> bytes:
+    """Flat image of any supported file (gaps in record files are 0xFF). kind overrides detect()."""
+    kind = kind or detect(path)
+    if kind == "bin":
         return open(path, "rb").read()
-    return to_image(read_records(path, word_addr))
+    return to_image(read_records(path, word_addr, kind))
 
 
 def record_span(path: str) -> tuple[int, int] | None:

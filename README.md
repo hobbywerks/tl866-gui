@@ -137,9 +137,15 @@ GALs use the **Fuses** tab: the fuse map is shown as JEDEC text with its checksu
   **Define block** (Ctrl+B), **Copy/Paste** hex (Ctrl+C / Ctrl+V) and **Block save as text**.
 * **File formats:** binary (`.bin`), Intel HEX and Motorola S-record (S19/S28/S37). GALs use
   JEDEC (`.jed`). A load summary says what went where and warns about data outside the chip.
-* **16-bit chips:** when you open or save a HEX or S-record file, you're asked whether its
-  addresses count bytes (most tools) or 16-bit words, and whether to swap the bytes in each word.
-  The app suggests the likely answer from the file's highest address.
+* **Load options:** after you choose a file to open, a dialog sets how it's loaded: the file
+  format (detected, and can be changed), code or data memory (EEPROM), the file offset to start
+  from and the buffer address to load at, and what the rest of the buffer holds first (the blank
+  value, 00, FF, or what's already there). It can also take only some of the file's bytes, for a
+  program split across 8-bit chips on a 16- or 32-bit board: the even or odd bytes, bytes 0–1 or
+  2–3 of every 4, or one byte of every 4.
+* **16-bit chips:** the Load options also ask whether a HEX or S-record file's addresses count
+  bytes (most tools) or 16-bit words, and whether to swap the bytes in each word. The app suggests
+  the likely answer from the file's highest address. Saving a HEX or S-record file asks the same.
 * **Open part of a file / Save into part of a file** load a slice of a large image, or write the
   buffer back into one: file offset, length, buffer address and byte swap. Pick a chunk
   number, and for 16-bit chips the dialog shows which extra address lines (A18, A19, A20, …)

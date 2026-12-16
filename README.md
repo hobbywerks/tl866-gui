@@ -110,8 +110,8 @@ of the chip as one job, and the app asks you to set the adapter's bank before ea
 blank-checks each bank before writing it, so a bank setting that wasn't changed stops the job
 before anything is overwritten. A *Banks* box redoes one bank. When you open an image, the app
 checks its header for the byte order and offers to swap the bytes, as ROM images often need, or
-to remove a copier header. *Help › 16-bit EPROM adapters* covers setup, bank prompts, byte
-order and voltages.<!-- github-only --> It's also [on GitHub](docs/EPROM-ADAPTERS.md).<!-- /github-only -->
+to remove a copier header. *Help ›* [*16-bit EPROM adapters*](docs/EPROM-ADAPTERS.md) covers
+setup, bank prompts, byte order and voltages.
 
 ## Config, fuses and lock bits
 

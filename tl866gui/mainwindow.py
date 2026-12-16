@@ -2570,6 +2570,8 @@ class MainWindow(QMainWindow):
         text = "\n".join(l for l in text.splitlines() if not l.lstrip().startswith("!["))
         # parts marked github-only (links to pages that aren't shipped with the app)
         text = re.sub(r"<!-- github-only -->.*?<!-- /github-only -->", "", text, flags=re.S)
+        # the link to the adapter page: that page is in the Help menu, so plain text here
+        text = re.sub(r"\[([^\]]+)\]\(docs/EPROM-ADAPTERS\.md\)", r"\1", text)
         tb.setMarkdown(text)
         lay.addWidget(tb)
         bb = QDialogButtonBox(QDialogButtonBox.Close)

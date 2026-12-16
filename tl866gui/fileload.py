@@ -133,8 +133,11 @@ class FileLoadOptions(QDialog):
         self.clear = QComboBox()
         blank = "FF 3F per word" if dev.word_mode else "FF"
         for key, label in CLEARS:
+            if key == "ff" and not dev.word_mode:   # the blank value is FF anyway; only PICs differ (FF 3F)
+                continue
             self.clear.addItem(label.format(blank=blank), key)
-        i = self.clear.findData(self.settings.value("load/clear", "blank"))
+        saved = self.settings.value("load/clear", "blank")
+        i = self.clear.findData("blank" if saved == "ff" and not dev.word_mode else saved)
         self.clear.setCurrentIndex(max(0, i))
         gl.addWidget(self.clear)
         lay.addWidget(g)

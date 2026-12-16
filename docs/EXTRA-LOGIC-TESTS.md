@@ -1,6 +1,6 @@
 # Extra logic tests
 
-TL866 Programmer adds tests for 31 logic chip types that minipro's own list doesn't have. 30 have passed on a real chip; the other 1 are shown in the app as *(untested)*.
+TL866 Programmer adds tests for 31 logic chip types that minipro's own list doesn't have. 31 have passed on a real chip; the other 0 are shown in the app as *(untested)*.
 
 Each test is for the part number, so it covers every maker and 5 V family of that part (e.g. 74LS169 and 74HC169, or CD4094BE and HEF4094BP), as minipro's own tests do.
 
@@ -19,7 +19,7 @@ A FAIL on an untested chip may be the test's fault, so please report it on the [
 | 74381 | 4-bit arithmetic logic unit, 8 functions | DIP20 | 56 | Tested |
 | 74521 | 8-bit identity comparator, active-low enable and P = Q output | DIP20 | 25 | Tested |
 | 74590 | 8-bit binary counter with output register, 3-state outputs | DIP16 | 22 | Tested |
-| 74670 | 4 × 4-bit register file, 3-state outputs | DIP16 | 16 | Untested |
+| 74670 | 4 × 4-bit register file, 3-state outputs | DIP16 | 22 | Tested |
 | 74682 | 8-bit magnitude comparator, P > Q and P = Q outputs (input pull-ups) | DIP20 | 12 | Tested |
 | 74684 | 8-bit magnitude comparator, P > Q and P = Q outputs | DIP20 | 12 | Tested |
 | 4006 | 18-stage static shift register (4 + 5 + 4 + 5 stages) | DIP14 | 12 | Tested |

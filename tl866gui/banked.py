@@ -89,18 +89,20 @@ def kind_of(base: str) -> str:
 
 
 # ---- file checks -------------------------------------------------------------------------------
+# The checks look for a few well-known header texts and first words of ROM images. What the user
+# sees describes the finding in general terms (byte order, header, copier header, interleaving).
 @dataclass
 class Advice:
     """What a file check found. swap: suggest swapping bytes (True/False), or None (no opinion)."""
-    what: str = ""          # 'Genesis / Mega Drive ROM' ...
     swap: bool | None = None
     text: str = ""          # explanation for the dialog
     strip: int = 0          # bytes of copier header to remove first
-    smd: bool = False       # interleaved .SMD file: needs converting
-    real_size: int = 0      # size given by the file's own header (Genesis), 0 if unknown
+    interleaved: bool = False   # stored in interleaved blocks: needs converting
+    real_size: int = 0      # ROM size given by the file's own header, 0 if unknown
 
 
-def _snes_header_ok(img: bytes) -> bool:
+def _inner_header_ok(img: bytes) -> bool:
+    """A little-endian ROM header (title, then checksum and complement) at 0x7FC0 or 0xFFC0."""
     for base in (0x7FC0, 0xFFC0):
         if len(img) >= base + 0x20:
             comp = img[base + 0x1C] | (img[base + 0x1D] << 8)
@@ -111,14 +113,14 @@ def _snes_header_ok(img: bytes) -> bool:
     return False
 
 
-def is_smd(raw: bytes) -> bool:
-    """Genesis .SMD: a 512-byte header (bytes 8, 9 = AA BB) then 16 KB interleaved blocks."""
+def is_interleaved(raw: bytes) -> bool:
+    """A 512-byte header (bytes 8, 9 = AA BB), then 16 KB blocks with odd and even bytes apart."""
     return len(raw) > 512 and (len(raw) - 512) % 0x4000 == 0 and raw[8] == 0xAA and raw[9] == 0xBB
 
 
-def smd_to_bin(raw: bytes) -> bytes:
-    """Undo the .SMD interleave: in each 16 KB block, the first 8 KB holds the odd bytes and the
-    second 8 KB the even bytes. The result is a plain ROM image in CPU (68000) order."""
+def deinterleave(raw: bytes) -> bytes:
+    """Undo the interleave: in each 16 KB block, the first 8 KB holds the odd bytes and the second
+    8 KB the even bytes. The result is a plain image, high byte first."""
     out = bytearray()
     body = raw[512:]
     for off in range(0, len(body), 0x4000):
@@ -135,59 +137,54 @@ def _readable(b: bytes, words: tuple[bytes, ...]) -> bool:
     return any(w in b for w in words)
 
 
+_HEADER_TEXT = b"SEGA"                                         # at 0x100
+_TEXTS = (b"$VER:", b"AMIGA ROM", b"Kickstart", b"DiagROM")    # version texts in 256 KB images
+_CPU = ("so the file is stored high byte first, as the CPU sees it. It needs its bytes swapped "
+        "for the EPROM.")
+_AS_IS = "so the file is already in EPROM order. Use it as is."
+
+
 def check_file(raw: bytes) -> Advice:
     """Looks for a known kind of image and says whether its bytes need swapping for the EPROM.
-    minipro's 16-bit buffers are low byte first; images for 68000 systems are high byte first."""
-    if is_smd(raw):
-        return Advice("Genesis / Mega Drive .SMD file", smd=True, text=(
-            "This is an .SMD file: a Genesis ROM stored interleaved in 16 KB blocks with a 512-byte "
-            "header. It isn't a plain image, so it can't be burned as it is. It can be converted "
-            "to a plain image now."))
+    minipro's 16-bit buffers are low byte first; many ROM images are stored high byte first."""
+    if is_interleaved(raw):
+        return Advice(interleaved=True, text=(
+            "This file is stored interleaved in 16 KB blocks after a 512-byte header, so it isn't a "
+            "plain image and can't be burned as it is. It can be converted to a plain image now."))
     a = Advice()
     if len(raw) % 1024 == 512 and len(raw) > 512:
-        body = raw[512:]
-        if _snes_header_ok(body):
-            return Advice("SNES ROM with a copier header", swap=False, strip=512, text=(
-                "This file starts with a 512-byte copier header (common on .SMC files). It isn't part "
-                "of the game and doesn't belong on the EPROM. The SNES needs no byte swap."))
+        if _inner_header_ok(raw[512:]):
+            return Advice(swap=False, strip=512, text=(
+                "This file starts with a 512-byte copier header. It isn't part of the ROM and doesn't "
+                "belong on the EPROM. The image after it needs no byte swap."))
         a.strip = 512
         a.text = ("This file is 512 bytes over a multiple of 1 KB, which usually means a 512-byte copier "
-                  "header at the start. ")
+                  "header at the start. No ROM header was found after it, though, so check before "
+                  "removing it.")
+        return a
     head = raw[0x100:0x104]
-    if head == b"SEGA":
+    if head == _HEADER_TEXT:
         size = 0
         if len(raw) >= 0x1A8:
             end = int.from_bytes(raw[0x1A4:0x1A8], "big")
             size = end + 1 if 0 < end < 0x1000000 else 0
-        return Advice("Genesis / Mega Drive ROM", swap=True, real_size=size, text=(
-            '"SEGA" at 0x100 reads normally, so the file is in the 68000\'s byte order (high byte '
-            "first). It must be byte-swapped for the EPROM."))
-    if head == b"ESAG":
-        return Advice("Genesis / Mega Drive ROM", swap=False, text=(
-            '"SEGA" at 0x100 reads "ESAG", so the bytes are already swapped for the EPROM. Use it as is.'))
+        return Advice(swap=True, real_size=size, text="The header text at 0x100 reads normally, " + _CPU)
+    if head == swap16(_HEADER_TEXT):
+        return Advice(swap=False, text="The header text at 0x100 reads with each pair of bytes swapped, "
+                                       + _AS_IS)
     w = raw[:2]
-    text_words = (b"$VER:", b"AMIGA ROM", b"Kickstart", b"DiagROM")
     if w == b"\x11\x14":
-        return Advice("Amiga Kickstart or DiagROM", swap=True, text=(
-            "The file starts 11 14, so it's in the 68000's byte order (high byte first). "
-            "It must be byte-swapped for the EPROM."))
+        return Advice(swap=True, text=("The file's first word (11 14) shows it's stored high byte first, as "
+                                       "the CPU sees it. It needs its bytes swapped for the EPROM."))
     if w == b"\x14\x11":
-        return Advice("Amiga Kickstart or DiagROM", swap=False, text=(
-            "The file starts 14 11, so the bytes are already swapped for the EPROM. Use it as is."))
+        return Advice(swap=False, text="The file's first word (14 11) shows it's already in EPROM order. "
+                                       "Use it as is.")
     if w == b"\x11\x11":
         sample = raw[:0x40000]
-        if _readable(sample, text_words):
-            return Advice("Amiga ROM", swap=True, text=(
-                "Text in the file reads normally, so it's in the 68000's byte order (high byte first). "
-                "It must be byte-swapped for the EPROM."))
-        if _readable(swap16(sample[: len(sample) // 2 * 2]), text_words):
-            return Advice("Amiga ROM", swap=False, text=(
-                "Text in the file reads only with the bytes swapped, so it's already in EPROM order. "
-                "Use it as is."))
-    if a.strip:
-        a.what = "a file with a copier header?"
-        a.text += "No SNES header was found after it, though, so check before removing it."
-        return a
+        if _readable(sample, _TEXTS):
+            return Advice(swap=True, text="Text in the file reads normally, " + _CPU)
+        if _readable(swap16(sample[: len(sample) // 2 * 2]), _TEXTS):
+            return Advice(swap=False, text="Text in the file reads only with the bytes swapped, " + _AS_IS)
     return Advice()
 
 

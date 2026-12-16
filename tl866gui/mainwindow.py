@@ -2345,14 +2345,14 @@ class MainWindow(QMainWindow):
         name = os.path.basename(path)
         notes_pre = []
         adv = banked.check_file(raw)
-        known = adv.swap is not None or adv.smd      # recognized before any header was removed
-        if adv.smd:
-            r = ask(self, "Interleaved .SMD file", f"<b>{name}</b>: {adv.text}",
+        known = adv.swap is not None or adv.interleaved   # recognized before any header was removed
+        if adv.interleaved:
+            r = ask(self, "Interleaved file", f"<b>{name}</b>: {adv.text}",
                     [("convert", "Convert it"), ("cancel", "Cancel")], default="convert")
             if r != "convert":
                 return False
-            raw = banked.smd_to_bin(raw)
-            notes_pre.append(".SMD file converted to a plain image")
+            raw = banked.deinterleave(raw)
+            notes_pre.append("interleaved file converted to a plain image")
             adv = banked.check_file(raw)
         if adv.strip:
             r = ask(self, "Copier header", f"<b>{name}</b>: {adv.text}<br><br>Remove the first 512 bytes?",
@@ -2368,10 +2368,10 @@ class MainWindow(QMainWindow):
         if adv.swap is not None and not adv.strip:
             size_note = ""
             if adv.real_size and adv.real_size != len(raw):
-                size_note = (f"<br><br>Its header gives the game's ROM range as 000000–{adv.real_size - 1:06X} "
+                size_note = (f"<br><br>Its header gives the ROM range as 000000–{adv.real_size - 1:06X} "
                              f"({adv.real_size // 1024:,} KB); the file is {len(raw) // 1024:,} KB.")
             if adv.swap:
-                r = ask(self, "Byte order", f"<b>{name}</b> looks like a {adv.what}. {adv.text}{size_note}",
+                r = ask(self, "Byte order", f"<b>{name}</b>: {adv.text}{size_note}",
                         [("swap", "Swap the bytes"), ("asis", "Use it as is"), ("cancel", "Cancel")],
                         default="swap",
                         small="minipro's 16-bit buffers are low byte first. Swapping is done only on loading; "
@@ -2380,7 +2380,7 @@ class MainWindow(QMainWindow):
                     return False
                 swap = r == "swap"
             else:
-                self.log(f"   {name}: {adv.what}. {adv.text}")
+                self.log(f"   {name}: {adv.text}")
         notes = self.buf.load_bytes(raw, path, swap)
         self._img_len = len(raw)
         notes = notes_pre + notes
@@ -2402,13 +2402,13 @@ class MainWindow(QMainWindow):
     def _banked_save_swap(self) -> bool | None:
         """Asks which byte order a saved image should have. None = canceled."""
         adv = banked.check_file(bytes(self.buf.code[:0x40000]))
-        cpu = adv.swap is False                      # it's a 68000 image in EPROM order
+        cpu = adv.swap is False                      # a known high-byte-first image, now in EPROM order
         r = ask(self, "Byte order of the saved file",
                 "Save the image in <b>EPROM order</b> (as it is on the chip, low byte first) or in "
                 "<b>CPU order</b> (bytes swapped in each word, high byte first)?<br><br>"
-                + (f"This looks like a {adv.what}. Emulators and most ROM tools expect those in CPU order."
-                   if cpu else "Images for 68000 systems (Genesis, Amiga) are usually kept in CPU order; "
-                   "others as they are."),
+                + ("Its header shows it's a kind of ROM image that's normally kept in CPU order, as "
+                   "emulators and most ROM tools expect." if cpu else
+                   "Images for high-byte-first CPUs are usually kept in CPU order; others as they are."),
                 [("swap", "CPU order (swapped)"), ("asis", "EPROM order"), ("cancel", "Cancel")],
                 default="swap" if cpu else "asis")
         return None if r is None else r == "swap"

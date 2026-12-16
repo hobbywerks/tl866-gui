@@ -64,12 +64,12 @@ Select". Bank 1 is usually R=0 or "part 001". Follow the adapter's own table.
 When the file is smaller than the chip, the Program dialog offers:
 
 * **Program once, leave the rest blank** (the default): only the banks the file covers are
-  written, so a 1 MB game on a 27C322 takes 2 banks, not 8.
+  written, so a 1 MB image on a 27C322 takes 2 banks, not 8.
 * **Fill the chip with copies**: the image is repeated to the end of the chip, and every bank is
   written.
 
-For Genesis / Mega Drive files, the ROM range in the file's header (at 0x1A0) shows the game's
-real size, and the app shows it when you open the file.
+When a file's header gives its ROM range, the app shows it when you open the file, so you can
+see the image's real size.
 
 ### Voltages
 
@@ -81,26 +81,25 @@ settings you pick are used for every bank and remembered for each chip.
 ## Byte order
 
 minipro's 16-bit buffers are low byte first. Genuine dumps of these chips are already in that
-order and go in as they are. Images made for 68000 systems (Genesis / Mega Drive ROMs, Amiga
-Kickstarts, DiagROM) are usually stored high byte first, as the CPU sees them, and have to be
-byte-swapped before burning. When you open a file for one of these chips, the app looks for
-known kinds of image and suggests what to do:
+order and go in as they are. Many ROM images, though, are stored high byte first, as the CPU
+sees them, and have to be byte-swapped before burning. When you open a file for one of these
+chips, the app checks it and suggests what to do:
 
-* **Genesis / Mega Drive:** "SEGA" at 0x100 means CPU order: swap. "ESAG" means it's already
-  swapped: use it as is.
-* **Amiga Kickstart / DiagROM:** a file that starts 11 14 is in CPU order: swap. 14 11 means
-  it's already swapped. 256 KB Kickstarts start 11 11 either way, so the app checks whether text
-  such as "AMIGA ROM" reads normally instead.
-* **SNES:** no swap (the 65816 is little-endian). But if the file is 512 bytes over a multiple of
-  1 KB, it starts with a copier header (common on `.SMC` files), and the app offers to remove it.
-* **Genesis `.SMD` files** are stored interleaved in 16 KB blocks and can't be burned as they
-  are. The app offers to convert them to a plain image.
-* **Anything else:** if text in the image reads normally in the hex view, it's probably in CPU
-  order and may need swapping. *File › Swap the bytes of each word* swaps the whole buffer.
+* **A known header** that reads normally means the file is stored high byte first: the app
+  suggests swapping. If the header only reads with each pair of bytes swapped, the file is
+  already in EPROM order and goes in as it is.
+* **A known first word**, or version text that reads normally, is checked the same way.
+* **A copier header:** a file that's 512 bytes over a multiple of 1 KB usually starts with a
+  copier header, which doesn't belong on the EPROM. The app offers to remove it.
+* **Interleaved files** (stored in 16 KB blocks with the odd and even bytes apart) can't be
+  burned as they are. The app offers to convert them to a plain image.
+* **Anything else:** if text in the image reads normally in the hex view, it's probably stored
+  high byte first and may need swapping. *File › Swap the bytes of each word* swaps the whole
+  buffer.
 
 Swapping happens only when loading; the file itself isn't changed. When you save a read as a
-binary file, the app asks whether to save it in EPROM order (as on the chip) or CPU order (what
-emulators and most ROM tools expect for 68000 systems).
+binary file, the app asks whether to save it in EPROM order (as on the chip) or CPU order (high
+byte first, what emulators and most ROM tools expect for such images).
 
 ## About the adapters
 

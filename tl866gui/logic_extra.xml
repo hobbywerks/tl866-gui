@@ -372,19 +372,19 @@
       </ic>
       <ic name="74670" type="5" voltage="5V" pins="16">
         <vector id="00"> 0 1 0 0 0 Z Z G Z Z 1 0 0 0 1 V </vector>
-        <vector id="01"> 1 0 1 0 0 Z Z G Z Z 1 1 0 0 0 V </vector>
+        <vector id="01"> 0 1 0 0 0 Z Z G Z Z 1 1 0 0 1 V </vector>
         <vector id="02"> 1 0 1 0 0 Z Z G Z Z 1 0 0 1 0 V </vector>
-        <vector id="03"> 0 1 0 0 0 Z Z G Z Z 1 1 0 1 1 V </vector>
+        <vector id="03"> 1 0 1 0 0 Z Z G Z Z 1 1 0 1 0 V </vector>
         <vector id="04"> 0 1 1 0 0 Z Z G Z Z 1 0 1 0 0 V </vector>
-        <vector id="05"> 1 0 0 0 0 Z Z G Z Z 1 1 1 0 1 V </vector>
+        <vector id="05"> 0 1 1 0 0 Z Z G Z Z 1 1 1 0 0 V </vector>
         <vector id="06"> 1 0 0 0 0 Z Z G Z Z 1 0 1 1 1 V </vector>
-        <vector id="07"> 0 1 1 0 0 Z Z G Z Z 1 1 1 1 0 V </vector>
+        <vector id="07"> 1 0 0 0 0 Z Z G Z Z 1 1 1 1 1 V </vector>
         <vector id="08"> 0 0 0 0 0 L H G L H 0 1 0 0 0 V </vector>
         <vector id="09"> 0 0 0 0 1 H L G H L 0 1 0 0 0 V </vector>
         <vector id="10"> 0 0 0 1 0 H H G L L 0 1 0 0 0 V </vector>
         <vector id="11"> 0 0 0 1 1 L L G H H 0 1 0 0 0 V </vector>
         <vector id="12"> 0 0 1 1 0 H L G L H 0 0 1 0 1 V </vector>
-        <vector id="13"> 0 0 0 1 0 H L G L H 0 1 1 0 0 V </vector>
+        <vector id="13"> 0 0 1 1 0 H L G L H 0 1 1 0 1 V </vector>
         <vector id="14"> 0 0 0 0 1 H L G H L 0 1 0 0 0 V </vector>
         <vector id="15"> 0 0 0 1 1 Z Z G Z Z 1 1 0 0 0 V </vector>
       </ic>

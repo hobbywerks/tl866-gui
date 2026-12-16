@@ -3,8 +3,10 @@
 The 27C400, 27C800, 27C160 and 27C322 are 16-bit UV EPROMs that aren't in minipro's TL866A/CS
 chip list. TL866 Programmer handles them through any of the common 48-pin "27C4096-style"
 adapters (the mafe72 27C160 adapter, the retro-spektro adapter, Digicool's and others). There's
-no new hardware: the app runs each 512 KB part of the chip (a *bank*) as a 27C4096 and asks
-you to change the adapter's bank setting in between.
+no new hardware: the app runs each 512 KB part of the chip (a *bank*) as a 27C4096 and asks you
+to change the adapter's bank setting in between. You open and save the whole ROM image as one
+file, and the app does the banking: there's no need to split the image into 512 KB pieces or
+join them again after reading.
 
 | Chip | Size | Address range (bytes) | Banks |
 |---|---|---|---|

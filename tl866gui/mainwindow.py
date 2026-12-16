@@ -1924,10 +1924,11 @@ class MainWindow(QMainWindow):
         self.bank_box.blockSignals(True)
         self.bank_box.clear()
         if n > 1:
-            self.bank_box.addItem(f"All banks (000000–{n * banked.BANK - 1:06X})", 0)
+            # word addresses, as in the hex view
+            self.bank_box.addItem(f"All banks (words 000000–{n * banked.BANK // 2 - 1:06X})", 0)
             for i in range(1, n + 1):
                 a, b = banked.bank_range(i)
-                self.bank_box.addItem(f"Bank {i} only ({a:06X}–{b:06X})", i)
+                self.bank_box.addItem(f"Bank {i} only (words {a // 2:06X}–{b // 2:06X})", i)
         self.bank_box.blockSignals(False)
         self.bank_lbl.setVisible(n > 1)
         self.bank_box.setVisible(n > 1)
@@ -2269,7 +2270,7 @@ class MainWindow(QMainWindow):
             else:
                 rb_once.setChecked(True)
         if one:
-            what = f"Bank {one} only ({banked.bank_words(one, d.banks)})"
+            what = f"Code memory, {banked.bank_words(one, d.banks)}"
         else:
             what = f"Code memory ({d.size_text()})"
         notes = [f"Buffer: {self.buf.loaded_from or 'typed in / blank'} · checksum 0x{self.buf.checksum():08X}",

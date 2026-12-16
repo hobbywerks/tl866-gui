@@ -8,15 +8,17 @@ to change the adapter's bank setting in between. You open and save the whole ROM
 file, and the app does the banking: there's no need to split the image into 512 KB pieces or
 join them again after reading.
 
-| Chip | Size | Address range (bytes) | Banks |
-|---|---|---|---|
-| 27C400 | 512 KB (256K × 16) | 000000–07FFFF | 1 |
-| 27C800 | 1 MB (512K × 16) | 000000–0FFFFF | 2 |
-| 27C160 | 2 MB (1M × 16) | 000000–1FFFFF | 4 |
-| 27C322 | 4 MB (2M × 16) | 000000–3FFFFF | 8 |
+| Chip | Size | Word addresses | File bytes | Banks |
+|---|---|---|---|---|
+| 27C400 | 512 KB (256K × 16) | 000000–03FFFF | 000000–07FFFF | 1 |
+| 27C800 | 1 MB (512K × 16) | 000000–07FFFF | 000000–0FFFFF | 2 |
+| 27C160 | 2 MB (1M × 16) | 000000–0FFFFF | 000000–1FFFFF | 4 |
+| 27C322 | 4 MB (2M × 16) | 000000–1FFFFF | 000000–3FFFFF | 8 |
 
-Bank 1 is the first 512 KB of the file and the chip (addresses 000000–07FFFF), bank 2 the
-second (080000–0FFFFF), and so on.
+The chip and the hex view count in 16-bit words, so a word address is half the file's byte
+offset. Bank 1 is the first 512 KB: words 000000–03FFFF, file bytes 000000–07FFFF. Bank 2 is
+the second (words 040000–07FFFF, file bytes 080000–0FFFFF), and so on. The *Banks* box shows
+word addresses.
 
 ![A 27C160 selected, with bank 1 read into the buffer](screenshots/27c160-adapter.png)
 
@@ -34,11 +36,11 @@ The chip's ID can't be read through the adapter, so the ID check is off for thes
 
 ## Reading, verifying, blank checking and programming
 
-**Read**, **Verify**, **Blank check** and **Program** each work through all the banks as one job,
-with one progress bar and one result. Before each bank the app asks you to set the adapter to
-that bank, for example: "Set the adapter to bank 3 of 8 (the third 512 KB, addresses
-100000–17FFFF), then press Continue." **Cancel** stops cleanly. If something fails, the job stops
-and names the bank.
+**Read**, **Verify**, **Blank check** and **Program** each work through all the banks as one
+job, with one progress bar and one result. Before each bank the app asks you to set the adapter
+to that bank, for example: "Set the adapter to bank 3 of 8 (the third 512 KB: words
+080000–0BFFFF, file bytes 100000–17FFFF), then press Continue." **Cancel** stops cleanly. If
+something fails, the job stops and names the bank.
 
 Adapters label their banks differently: the mafe72 adapter uses DIP switches marked "part 001" to
 "part 008", the retro-spektro adapter a rotary selector R = 0 to 7, Digicool's a rotary "Bank

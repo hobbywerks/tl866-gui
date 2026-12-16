@@ -53,11 +53,13 @@ ORDINALS = ["first", "second", "third", "fourth", "fifth", "sixth", "seventh", "
 
 
 def bank_words(n: int, total: int) -> str:
-    """'bank 3 of 8 (the third 512 KB, addresses 100000–17FFFF)'."""
+    """'bank 3 of 8 (the third 512 KB: words 080000–0BFFFF, file bytes 100000–17FFFF)'.
+    Word addresses as in the hex view and the datasheets; byte offsets as in the file."""
     a, b = bank_range(n)
+    where = f"words {a // 2:06X}–{b // 2:06X}, file bytes {a:06X}–{b:06X}"
     if total == 1:
-        return f"bank 1 (addresses {a:06X}–{b:06X})"
-    return f"bank {n} of {total} (the {ORDINALS[n - 1]} 512 KB, addresses {a:06X}–{b:06X})"
+        return f"bank 1 ({where})"
+    return f"bank {n} of {total} (the {ORDINALS[n - 1]} 512 KB: {where})"
 
 
 def used_banks(code: bytes | bytearray) -> int:

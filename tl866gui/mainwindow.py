@@ -2158,7 +2158,10 @@ class MainWindow(QMainWindow):
         b = lambda k, dflt: str(saved.get(k, dflt)).lower() in ("true", "1")
         optlist = [("blank", "Blank check each bank before writing it", b("blank", True)),
                    ("verify", "Verify after programming", b("verify", True))]
-        start = {k: str(saved["chosen_" + k]) for k in ("vpp", "vdd", "vcc", "pulse") if saved.get("chosen_" + k)}
+        # minipro's values are the 27C4096's (13.5 V, 100 µs); the datasheets of these chips give
+        # VPP 12.5 V and 50 µs pulses, so start there unless other values were used last time
+        start = dict(banked.START_VOLTS)
+        start.update({k: str(saved["chosen_" + k]) for k in ("vpp", "vdd", "vcc", "pulse") if saved.get("chosen_" + k)})
         opts_w = ProgramOptions(optlist, self._eprom_defaults(), start=start)
         extra, rb_once, rb_copies = None, None, None
         if not one and (used < d.banks or img):
@@ -2183,8 +2186,8 @@ class MainWindow(QMainWindow):
                  "Before each bank you're asked to set the adapter's bank. With the blank check on, a bank "
                  "setting that wasn't changed stops the job before anything is overwritten, because the bank "
                  "just written isn't blank.",
-                 "The minipro defaults above are its values for the 27C4096. Adapter makers suggest VPP "
-                 "12.5 V and a 50 µs pulse for these chips (some 27C160s want 100 µs). The settings above "
+                 "VPP 12.5 V and a 50 µs pulse are preset, from these chips' datasheets (minipro's own "
+                 "values are the 27C4096's). Some older chips specify a 100 µs pulse. The settings above "
                  "are used for every bank and remembered for this chip."]
         dlg = ConfirmWrite("Program", f"{d.base} (through the adapter)", [("code", what, True, True)],
                            self._write_losses({"code"}), [], notes, "Program", self, options=opts_w, extra=extra)

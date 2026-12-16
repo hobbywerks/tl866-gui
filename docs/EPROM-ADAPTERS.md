@@ -66,9 +66,10 @@ real size, and the app shows it when you open the file.
 
 ### Voltages
 
-The Program dialog's VPP, VDD, VCC and pulse settings are used for every bank and remembered for
-each chip. The defaults are minipro's values for the 27C4096. Adapter makers suggest **VPP
-12.5 V** and a **50 µs** pulse for these chips; some 27C160s want 100 µs.
+The Program dialog starts at **VPP 12.5 V** and a **50 µs** pulse, the values in these chips'
+datasheets. (minipro's own values are the 27C4096's: 13.5 V and 100 µs.) Some older chips, such
+as 27C400s from before 2000, specify a 100 µs pulse; check the datasheet for your chip. The
+settings you pick are used for every bank and remembered for each chip.
 
 ## Byte order
 

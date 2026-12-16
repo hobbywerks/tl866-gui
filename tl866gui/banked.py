@@ -15,6 +15,9 @@ from .formats import swap16
 CARRIER = "AM27C4096@DIP40"      # the TL866A/CS entry every operation runs as
 BANK = 0x80000                   # 512 KB = one 27C4096
 ADAPTER_MAKER = "EPROM adapter"  # the picker's group for these chips
+# Program dialog presets: the ST datasheets of the 27C400 (2000), 27C800, 27C160 and 27C322 all give
+# VPP 12.5 V ± 0.25 V and 50 µs program pulses (the 1999 27C400 sheet: 100 µs)
+START_VOLTS = {"vpp": "12.5", "pulse": "50"}
 
 # base name: (banks, package)
 CHIPS = {

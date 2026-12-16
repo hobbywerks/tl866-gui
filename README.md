@@ -7,7 +7,8 @@ It also programs the 27C400, 27C800, 27C160 and 27C322 16-bit EPROMs through a 2
 adapter.
 
 GPL-3.0-or-later. It never connects to the internet and never updates itself. The chip list
-is minipro's own (`infoic.xml` and `logicic.xml`).
+is minipro's own (`infoic.xml` and `logicic.xml`), plus the adapter EPROMs and extra logic tests
+this app adds.
 
 ![Main window with a 27C128 read into the buffer](docs/screenshots/main-window.png)
 

@@ -139,8 +139,12 @@ def _readable(b: bytes, words: tuple[bytes, ...]) -> bool:
     return any(w in b for w in words)
 
 
-_HEADER_TEXT = b"SEGA"                                         # at 0x100
-_TEXTS = (b"$VER:", b"AMIGA ROM", b"Kickstart", b"DiagROM")    # version texts in 256 KB images
+# The 4-character maker mark that game cartridge headers carry in their 16-byte system field
+# at 0x100 (sometimes after a leading space), and version texts found in 256 KB ROM images whose
+# first word reads the same in both byte orders. Kept as bytes: they're only patterns to match.
+_HEADER_MARK = bytes.fromhex("53454741")
+_TEXTS = (b"$VER:", bytes.fromhex("414d49474120524f4d"), bytes.fromhex("4b69636b7374617274"),
+          bytes.fromhex("44696167524f4d"))
 _CPU = ("so the file is stored high byte first, as the CPU sees it. It needs its bytes swapped "
         "for the EPROM.")
 _AS_IS = "so the file is already in EPROM order. Use it as is."
@@ -164,14 +168,14 @@ def check_file(raw: bytes) -> Advice:
                   "header at the start. No ROM header was found after it, though, so check before "
                   "removing it.")
         return a
-    head = raw[0x100:0x104]
-    if head == _HEADER_TEXT:
+    field = raw[0x100:0x110]                    # the header's 16-byte system field
+    if len(field) == 16 and _HEADER_MARK in field:
         size = 0
         if len(raw) >= 0x1A8:
             end = int.from_bytes(raw[0x1A4:0x1A8], "big")
             size = end + 1 if 0 < end < 0x1000000 else 0
         return Advice(swap=True, real_size=size, text="The header text at 0x100 reads normally, " + _CPU)
-    if head == swap16(_HEADER_TEXT):
+    if len(field) == 16 and _HEADER_MARK in swap16(field):
         return Advice(swap=False, text="The header text at 0x100 reads with each pair of bytes swapped, "
                                        + _AS_IS)
     w = raw[:2]

@@ -93,7 +93,7 @@ description, pin count, number of test steps and where the test comes from. Doub
   between steps and never cuts a write off half-way.
 * UV EPROMs can't be erased electrically. Use a UV eraser, then **Blank check**.
 
-### PIC oscillator calibration (OSCCAL) and BG bits
+## PIC oscillator calibration (OSCCAL) and BG bits
 
 PICs such as the 12F629/675 keep a factory calibration value in their last code word and in the
 BG bits of the config word. The app reads and shows OSCCAL with every read (marked in orange in

@@ -3,6 +3,8 @@
 A Linux program for the TL866A and TL866CS chip programmers, built on the open-source
 [minipro](https://gitlab.com/DavidGriffith/minipro) command-line tool. It reads, programs,
 verifies and tests EPROMs, EEPROMs, flash, microcontrollers, GALs, logic ICs and static RAM.
+It also programs the 27C400, 27C800, 27C160 and 27C322 16-bit EPROMs through a 27C4096-style
+adapter.
 
 GPL-3.0-or-later. It never connects to the internet and never updates itself. The chip list
 is minipro's own (`infoic.xml` and `logicic.xml`).

@@ -93,6 +93,14 @@ description, pin count, number of test steps and where the test comes from. Doub
   between steps and never cuts a write off half-way.
 * UV EPROMs can't be erased electrically. Use a UV eraser, then **Blank check**.
 
+### PIC oscillator calibration (OSCCAL) and BG bits
+
+PICs such as the 12F629/675 keep a factory calibration value in their last code word and in the
+BG bits of the config word. The app reads and shows OSCCAL with every read (marked in orange in
+the hex view). Before any program or erase, it saves OSCCAL and BG. Afterwards it reads them
+again, and if either changed it offers to write the saved values back. If a chip's OSCCAL is
+already blank you can type in its value. Every value read is logged (see *Files the app keeps*).
+
 ## 16-bit EPROMs through an adapter (27C400 to 27C322)
 
 The 27C400, 27C800, 27C160 and 27C322 aren't in minipro's TL866A/CS chip list, but the app
@@ -104,14 +112,6 @@ before anything is overwritten. A *Banks* box redoes one bank. When you open a G
 or SNES image, the app checks its byte order and offers to swap it (or to remove an SNES copier
 header). *Help › 16-bit EPROM adapters* covers setup, bank prompts, byte order and
 voltages.<!-- github-only --> It's also [on GitHub](docs/EPROM-ADAPTERS.md).<!-- /github-only -->
-
-### PIC oscillator calibration (OSCCAL) and BG bits
-
-PICs such as the 12F629/675 keep a factory calibration value in their last code word and in the
-BG bits of the config word. The app reads and shows OSCCAL with every read (marked in orange in
-the hex view). Before any program or erase, it saves OSCCAL and BG. Afterwards it reads them
-again, and if either changed it offers to write the saved values back. If a chip's OSCCAL is
-already blank you can type in its value. Every value read is logged (see *Files the app keeps*).
 
 ## Config, fuses and lock bits
 

@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: A memory chip or microcontroller is missing
+    url: https://gitlab.com/DavidGriffith/minipro/-/issues
+    about: The app's chip list for memories, microcontrollers and GALs is minipro's own. Ask for new devices there.

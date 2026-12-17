@@ -1,0 +1,61 @@
+name: Problem report
+description: Something in the app doesn't work, or a chip gives an unexpected result.
+labels: [bug]
+body:
+  - type: input
+    id: version
+    attributes:
+      label: App version
+      description: Help › About shows it.
+      placeholder: "0.4.16"
+    validations:
+      required: true
+  - type: dropdown
+    id: arch
+    attributes:
+      label: Processor
+      options:
+        - x86_64 (Intel or AMD PC)
+        - aarch64 (Raspberry Pi 5 or other 64-bit ARM)
+    validations:
+      required: true
+  - type: input
+    id: distro
+    attributes:
+      label: Linux distribution and version
+      placeholder: "Linux Mint 22, Raspberry Pi OS Trixie, …"
+    validations:
+      required: true
+  - type: input
+    id: programmer
+    attributes:
+      label: Programmer and firmware
+      description: The status bar shows them, at the bottom right.
+      placeholder: "TL866A firmware 03.2.86"
+    validations:
+      required: true
+  - type: input
+    id: chip
+    attributes:
+      label: Chip
+      description: As selected in the app, and as marked on the chip if different. Include the adapter if you use one.
+      placeholder: "27C160 (marked M27C160-100F1), 27C4096-style adapter"
+  - type: textarea
+    id: steps
+    attributes:
+      label: What you did
+      placeholder: "1. Selected the 27C160\n2. Opened game.bin\n3. Program, all banks"
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: What happened, and what you expected
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: Log
+      description: Copy the relevant lines from the log panel at the bottom of the window. For a logic test, a screenshot of the result grid helps too.
+      render: text

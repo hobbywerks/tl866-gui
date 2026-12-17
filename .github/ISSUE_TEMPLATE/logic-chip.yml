@@ -1,0 +1,37 @@
+name: Logic chip suggestion
+description: Suggest a 74 or 4000-series chip for a new logic test.
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        New tests are added as *(untested)* and stay marked until a real chip has passed them.
+        Chips already in minipro's own list don't need a new test: search for them in the app first.
+  - type: input
+    id: part
+    attributes:
+      label: Part number
+      placeholder: "74LS670, CD40194B, …"
+    validations:
+      required: true
+  - type: input
+    id: datasheet
+    attributes:
+      label: Datasheet link
+    validations:
+      required: true
+  - type: dropdown
+    id: have
+    attributes:
+      label: Do you have one to test?
+      description: A test can only be confirmed on a real, known-good chip.
+      options:
+        - Yes, and I can report the result
+        - "No"
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: Anything else
+      description: What you use it in, or other chips in the same family you'd like tested.

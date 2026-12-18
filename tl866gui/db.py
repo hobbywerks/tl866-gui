@@ -16,9 +16,9 @@ from dataclasses import dataclass, field
 
 CACHE_DIR = os.path.expanduser("~/.cache/tl866-gui")
 DATA_DIR = os.path.expanduser("~/.local/share/tl866-gui")
-CACHE_VERSION = 10
+CACHE_VERSION = 11
 
-TYPE_NAMES = {1: "Memory", 2: "MCU", 3: "PLD/GAL", 4: "SRAM/NVRAM", 5: "Logic"}
+TYPE_NAMES = {1: "Memory", 2: "MCU", 3: "PLD/GAL", 4: "RAM/NVRAM", 5: "Logic"}
 
 
 def _parse_xml(path: str) -> ET.Element:
@@ -71,6 +71,7 @@ class Device:
     untested: bool = False                       # extra logic test not yet run on a real chip
     banks: int = 0                               # 27C400…27C322 through an adapter: 512 KB banks
     carrier: str = ""                            # ...and the chip minipro runs as for each bank
+    dram: str = ""                               # DRAM added by this app: its quick-check test
 
     @property
     def type_name(self) -> str:
@@ -118,6 +119,9 @@ class Device:
         return re.search(r"(^|[A-Z])27(C|LV|PC|HC|SF|BV|LC|L|P)?\d{2,}", b) is not None and self.type == 1
 
     def size_text(self) -> str:
+        if self.dram:
+            from .dramtest import DEVICES
+            return f"{DEVICES[self.base][2]} ({_human(self.code_size)})"
         if self.is_logic:
             return f"{self.pins} pins"
         if self.wide16:
@@ -216,6 +220,7 @@ class Database:
     def _index(self):
         self.by_name = {}
         self._add_banked()
+        self._add_dram()
         for d in self.devices:               # first one wins, as in minipro
             self.by_name.setdefault(d.name.upper(), d)
 
@@ -227,6 +232,12 @@ class Database:
         carrier = next((d for d in self.devices if d.name.upper() == banked.CARRIER.upper()), None)
         if carrier is not None:
             self.devices.extend(banked.devices(carrier))
+
+    def _add_dram(self):
+        """4164, 41256, 4464/41464: no DRAM in minipro's TL866A/CS list, so added here."""
+        from . import dramtest
+        self.devices = [d for d in self.devices if not getattr(d, "dram", "")]
+        self.devices.extend(dramtest.devices())
 
     def _parse_infoic(self):
         root = _parse_xml(self.infoic)
@@ -327,7 +338,7 @@ UNSUPPORTED_HINTS = {
     "8251": "UART", "MAX232": "RS-232 transceiver", "MAX233": "RS-232 transceiver",
     "555": "analog timer", "556": "analog timer", "LM": "analog part", "NE5": "analog part",
     "TL07": "op-amp", "UA7": "op-amp", "78": "voltage regulator", "79": "voltage regulator",
-    "4164": "DRAM", "41256": "DRAM", "4116": "DRAM", "41464": "DRAM",
+    "4116": "three-supply DRAM", "4027": "three-supply DRAM",
     "2114": "4-bit static RAM", "2102": "1-bit static RAM",
 }
 
@@ -392,7 +403,7 @@ def unsupported_hint(q: str, matches: list | None = None) -> str | None:
         return None
     a = "an" if kind[0] in "aeiouAEIOU" else "a"
     return (f"<b>{q}</b> looks like {a} {kind}. The TL866 can't read or test {kind}s: it handles "
-            "memories, microcontrollers, GALs, static RAM and 74/40-series logic.")
+            "memories, microcontrollers, GALs, static RAM, some DRAMs and 74/40-series logic.")
 
 
 def search(devices: list[Device], query: str, type_filter: int | None = None, limit: int = 3000):
@@ -406,12 +417,16 @@ def search(devices: list[Device], query: str, type_filter: int | None = None, li
     # plain words ("nand", "decade counter", "flash") also search the descriptions
     words = q.split() if re.search(r"[A-Z]{3}", q) and not re.search(r"\d{3}", q) else []
     exact, prefix, sub, similar = [], [], [], []
+    from .dramtest import test_for as _dram_test_for
+    dram_test = _dram_test_for(q) if re.search(r"\d{4}", q) else None
     for d in pool:
         if no_logic and d.is_logic:
             continue
         n = d.name.upper()
         b = d.base.upper()
         if b == q or n == q or (d.is_logic and b == nq):
+            exact.append(d)
+        elif d.dram and dram_test and d.dram == dram_test:   # TMS4164-15, HM50464P ...
             exact.append(d)
         elif b.startswith(q) or (nq != q and b.startswith(nq)):
             prefix.append(d)

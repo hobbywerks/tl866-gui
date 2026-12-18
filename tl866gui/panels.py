@@ -189,20 +189,23 @@ class LogicResultDialog(QDialog):
     def __init__(self, dev, ok: bool, pins, rows, raw: str, parent=None, findings=None):
         super().__init__(parent)
         ram = dev.is_sram
-        self.setWindowTitle(f"{'RAM' if ram else 'Logic'} test: {dev.base}")
+        dram = getattr(dev, "dram", "")
+        self.setWindowTitle(f"{'DRAM quick check' if dram else 'RAM test' if ram else 'Logic test'}: {dev.base}")
         lay = QVBoxLayout(self)
         errs = sum(1 for _, cells in rows for c in cells if c.endswith("-"))
         if ram:
             summary = ("Every address line and data line wrote and read back correctly." if ok else
                        "<br>".join(findings or [f"{errs} wrong bit(s): see the table."]))
+            if dram and ok:
+                summary += " It used a few cells, so it isn't a full memory test."
         else:
             summary = "" if ok else f"{errs} wrong output level(s). Bad pins: " + ", ".join(self._bad_pins(pins, rows))
-            if getattr(dev, "untested", False):
-                summary += (("<br>" if summary else "") +
-                            "<i>This test is new and hasn't been checked on a real chip yet. "
-                            + ("If the chip is known to work, the test itself may be wrong." if not ok else
-                               "If the chip is known to be good, this PASS confirms the test.")
-                            + " Please report it on the project's Issues page.</i>")
+        if getattr(dev, "untested", False) and (dram or not ram):
+            summary += (("<br>" if summary else "") +
+                        "<i>This test is new and hasn't been checked on a real chip yet. "
+                        + ("If the chip is known to work, the test itself may be wrong." if not ok else
+                           "If the chip is known to be good, this PASS confirms the test.")
+                        + " Please report it on the project's Issues page.</i>")
         head = QLabel(f"<h3 style='color:{'#3a3' if ok else '#c33'}'>{dev.base}: {'PASS' if ok else 'FAIL'}</h3>" + summary)
         head.setWordWrap(True)
         lay.addWidget(head)

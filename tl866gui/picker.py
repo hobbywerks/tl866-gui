@@ -59,7 +59,7 @@ def full_name(maker: str) -> str:
     return _full_names.get(key, maker)
 
 RECENT = "★ Recently used"
-TYPES = [("ALL", None), ("ROM/FLASH/NVRAM", 1), ("MCU/MPU", 2), ("PLD/GAL/CPLD", 3), ("SRAM/NVRAM", 4), ("Logic IC", 5)]
+TYPES = [("ALL", None), ("ROM/FLASH/NVRAM", 1), ("MCU/MPU", 2), ("PLD/GAL/CPLD", 3), ("RAM/NVRAM", 4), ("Logic IC", 5)]
 
 
 def _logic_order(d):

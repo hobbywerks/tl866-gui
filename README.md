@@ -54,8 +54,8 @@ The picker has the search box and chip *Type* on the left, the manufacturers in 
 that manufacturer's chips on the right, with the manufacturer's logo and full name above.
 Typing filters at once. Exact and prefix matches come first, then "Similar" ones, so 74LS151,
 SN74151 and 74HC151 all find the 74151. *★ Recently used* at the top of the manufacturer list
-holds your last chips. Parts the TL866 can't handle (CPUs, UARTs, DRAM, analog chips) get a
-plain message saying so.
+holds your last chips. Parts the TL866 can't handle (CPUs, UARTs, three-supply DRAM such as the
+4116, analog chips) get a plain message saying so.
 
 Each chip has a short description, shown in the picker and next to the chip name in the main
 window: the organization and kind of memory for memory chips ("32K × 8 EPROM",
@@ -191,7 +191,14 @@ GALs use the **Fuses** tab: the fuse map is shown as JEDEC text with its checksu
 * **RAM test** works for static RAM: 6116/2016, 6264/5564, 62128, 62256/61256/43256, 628128 and
   628512. Select the RAM and press **Test**. It checks every address and data line at 5 V logic
   levels (never the programming voltage) and names a bad line, e.g. "A7 (chip pin 1) looks stuck
-  or not connected", marking it on the socket drawing. DRAM can't be tested.
+  or not connected", marking it on the socket drawing.
+* **DRAM quick check** for the 4164, 41256 and 4464/41464 (also found by makers' part numbers
+  such as TMS4164 or HM50464). minipro has no DRAM, so the app adds these entries. **Test**
+  checks every address and data line at 5 V logic levels, using a few cells, and names a bad line
+  as the RAM test does. It isn't a full memory test: the programmer is far too slow for DRAM
+  timing, so the check writes each cell and reads it straight back, within the time a DRAM cell
+  holds its data at room temperature. The checks are marked *(untested)* until a real chip of
+  each type has passed. The 4116 and other DRAMs that need +12 V and −5 V can't be tested.
 * **Tools › Hardware self-test** checks the programmer's own pin drivers with the socket empty and
   shows all 40 pins. Dirt in the socket shows up as shorted pins.
 

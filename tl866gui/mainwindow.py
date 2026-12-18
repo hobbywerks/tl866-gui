@@ -28,7 +28,7 @@ from . import formats
 from .fileparts import FILE_FILTER, WordFileOptions, PartDialog, save_part
 from .fileload import MODE as LOAD_MODES, FileLoadOptions, extract as extract_bytes
 from .usbsetup import UsbSetupDialog, usb_state, vendor_app_running
-from . import ramtest
+from . import ramtest, dramtest
 from . import banked
 from .bankui import ask
 from . import logicextra
@@ -470,7 +470,11 @@ class MainWindow(QMainWindow):
         else:
             where = "Insert it now at the lever end of the socket, pin 1 toward the lever"
         warn = ""
-        if d.is_sram and ramtest.test_for(d.base):
+        if d.dram:
+            warn = ("<br><b>DRAM:</b> use <b>Test</b> for a quick check of its address and data lines at 5 V "
+                    "logic levels. It isn't a full memory test: it checks a few cells, not all of them."
+                    + (" This check is new and hasn't been confirmed on a real chip yet." if d.untested else ""))
+        elif d.is_sram and ramtest.test_for(d.base):
             warn = ("<br><b>RAM chip:</b> use <b>Test</b>. It checks every address and data line at 5 V logic "
                     "levels. (Reading and writing RAM through minipro isn't safe on the TL866A.)")
         elif d.is_sram:
@@ -489,7 +493,7 @@ class MainWindow(QMainWindow):
         self.a_readid.setEnabled(mem and d.chip_id != 0)
         self.a_verify.setEnabled(mem)
         self.a_blank.setEnabled(mem)
-        self.a_test.setEnabled(has and (d.is_logic or (d.is_sram and ramtest.test_for(d.base) is not None)))
+        self.a_test.setEnabled(has and (d.is_logic or (d.is_sram and self._ram_test_name(d) is not None)))
         self.a_program.setEnabled(mem)
         self.a_erase.setEnabled(mem and not d.is_uv_eprom and d.type in (1, 2, 3))
         self.a_selftest.setEnabled(not busy)
@@ -1399,15 +1403,19 @@ class MainWindow(QMainWindow):
             return
         self._last_action = lambda check_id=None: self.do_logic_test()
         if d.is_sram:
-            name = ramtest.test_for(d.base)
+            name = self._ram_test_name(d)
             if not name:
                 return
+            mod = dramtest if d.dram else ramtest
             os.makedirs(DATA_DIR, exist_ok=True)
-            xml = os.path.join(DATA_DIR, "sram_tests.xml")
-            open(xml, "w").write(ramtest.logicic_xml())
+            xml = os.path.join(DATA_DIR, "dram_tests.xml" if d.dram else "sram_tests.xml")
+            open(xml, "w").write(mod.logicic_xml())
             self._ram_test = name
-            self._start(f"Testing {d.base} (RAM, 5 V logic levels)…",
-                        [Step("RAM address and data line test", ["--logicic", xml, "-p", name, "-T"], allow_fail=True)],
+            if d.dram and d.untested:
+                self.log(f"Note: the {d.base} quick check is new and hasn't been checked on a real chip yet.")
+            what = "DRAM quick check" if d.dram else "RAM address and data line test"
+            self._start(f"Testing {d.base} ({'DRAM' if d.dram else 'RAM'}, 5 V logic levels)…",
+                        [Step(what, ["--logicic", xml, "-p", name, "-T"], allow_fail=True)],
                         self._logic_done)
             return
         if not d.is_logic:
@@ -1423,6 +1431,12 @@ class MainWindow(QMainWindow):
             self.log(f"Note: the {d.base} test is new and hasn't been checked on a real chip yet.")
         self._start(f"Testing {d.base}…", [Step("Logic test", args, allow_fail=True)], self._logic_done)
 
+    @staticmethod
+    def _ram_test_name(d):
+        """The RAM test for a device: the DRAM quick check for the DRAMs this app adds, else the
+        SRAM test that covers its part number (None if there's none)."""
+        return d.dram or ramtest.test_for(d.base)
+
     def _logic_done(self, ok, steps):
         out = steps[0].output
         passed, pins, rows = parse_logic(out)
@@ -1432,13 +1446,20 @@ class MainWindow(QMainWindow):
         findings = []
         ram = getattr(self, "_ram_test", None) if self.dev.is_sram else None
         if ram:
-            findings = ramtest.explain(ram, pins, rows) if not passed else []
-            bad = {int(m) for f in findings for m in re.findall(r"chip pin (\d+)", f)} or \
+            mod = dramtest if self.dev.dram else ramtest
+            findings = mod.explain(ram, pins, rows) if not passed else []
+            bad = {int(m) for f in findings for m in re.findall(r"(?:chip )?pin (\d+)", f)} or \
                   {int(pins[c]) if c < len(pins) else c + 1 for _, cells in rows for c, cell in enumerate(cells) if cell.endswith("-")}
             self.status(f"{self.dev.base}: " + ("PASS: every address and data line works" if passed else
                         "FAIL: " + ("; ".join(findings) or "see the table")), "ok" if passed else "bad")
             for f in findings:
                 self.log("   " + f)
+            if self.dev.dram and self.dev.untested:
+                self.log(f"   The {self.dev.base} quick check is new. " + (
+                    "If this chip is known to be good, this PASS confirms the check: please report it on "
+                    "the project's Issues page." if passed else
+                    "If this chip is known to work, the check itself may be wrong: please report it on "
+                    "the project's Issues page."))
         else:
             if self.dev.untested and not passed:
                 self.status(f"{self.dev.base}: FAIL. This test hasn't been checked on a real chip yet, "

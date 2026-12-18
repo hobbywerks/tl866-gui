@@ -21,6 +21,21 @@ CACHE_VERSION = 10
 TYPE_NAMES = {1: "Memory", 2: "MCU", 3: "PLD/GAL", 4: "SRAM/NVRAM", 5: "Logic"}
 
 
+def _parse_xml(path: str) -> ET.Element:
+    """Reads one of minipro's XML files. minipro's own reader accepts things strict XML doesn't,
+    such as "--" inside a comment (found in newer infoic.xml files), so if the strict read fails,
+    read it again with the comments blanked out; they hold nothing the app uses. Line breaks
+    are kept, so an error still points at the right line."""
+    try:
+        return ET.parse(path).getroot()
+    except ET.ParseError:
+        with open(path, encoding="utf-8", errors="replace") as f:
+            text = f.read()
+        text = re.sub(r"<!--.*?-->", lambda m: "\n" * m.group().count("\n"), text, flags=re.S)
+        text = re.sub(r"^\s*<\?xml[^>]*\?>", "", text)
+        return ET.fromstring(text)
+
+
 @dataclass
 class Config:
     name: str
@@ -214,7 +229,7 @@ class Database:
             self.devices.extend(banked.devices(carrier))
 
     def _parse_infoic(self):
-        root = ET.parse(self.infoic).getroot()
+        root = _parse_xml(self.infoic)
         for cfgs in root.findall("configurations"):
             for c in cfgs.findall("config"):
                 cfg = Config(
@@ -276,7 +291,7 @@ class Database:
                 untested=not x.tested))
         if not os.path.isfile(self.logicic):
             return
-        root = ET.parse(self.logicic).getroot()
+        root = _parse_xml(self.logicic)
         for db in root.findall("database"):
             for group in db:
                 for ic in group.iter("ic"):

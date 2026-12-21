@@ -38,7 +38,13 @@ def lockout_warnings(dev, vals: dict[str, int]) -> list[str]:
         lf = vals.get("lfuse", 0xFF)
         if (lf & 0x0F) == 0x00:
             w.append("External clock selected: without a clock signal on XTAL1 the chip won't respond to ISP.")
-        if "lock" in vals and (vals["lock"] & 3) != 3:
+        ef = vals.get("efuse", 0xFF)
+        if b.startswith("ATMEGA328") and ef & 7 < 4:          # BODLEVEL is in the extended fuse on the 328
+            w.append(f"Brown-out level is a reserved value (BODLEVEL = {ef & 7:03b}). Choose a brown-out level "
+                     "before programming the config.")
+        if "lock" in vals and (vals["lock"] & 3) == 1:
+            w.append("Lock bits are a reserved value (LB = 01). Choose a lock setting before programming the config.")
+        elif "lock" in vals and (vals["lock"] & 3) != 3:
             w.append("Lock bits set: the flash can't be read or rewritten until the whole chip is erased.")
     return w
 
@@ -136,6 +142,7 @@ class ConfigEditor(QWidget):
         self.a_bod = QComboBox()
         for name, v in self.BOD:
             self.a_bod.addItem(name, v)
+        self.a_bod.addItem("Other (set in raw values)", None)
         self.a_eesave = QCheckBox("Keep EEPROM when the chip is erased (EESAVE)")
         self.a_wdton = QCheckBox("Watchdog always on (WDTON)")
         self.a_bootsz = QComboBox()
@@ -148,6 +155,7 @@ class ConfigEditor(QWidget):
         self.a_lock = QComboBox()
         for name, v in self.LOCKS:
             self.a_lock.addItem(name, v)
+        self.a_lock.addItem("Other (set in raw values)", None)
         f.addRow("Clock source", self.a_clk)
         f.addRow("", self.a_div8)
         f.addRow("", self.a_ckout)
@@ -179,10 +187,13 @@ class ConfigEditor(QWidget):
         hf = (hf & ~0x08) | (0 if self.a_eesave.isChecked() else 0x08)
         hf = (hf & ~0x06) | (self.a_bootsz.currentData() << 1)
         hf = (hf & ~0x01) | (0 if self.a_bootrst.isChecked() else 0x01)
-        ef = (ef & ~0x07) | self.a_bod.currentData()
+        bod = self.a_bod.currentData()
+        if bod is not None:                                 # "Other": leave BODLEVEL as it is
+            ef = (ef & ~0x07) | bod
         self.vals.update(lfuse=lf & 0xFF, hfuse=hf & 0xFF, efuse=ef & 0xFF)
-        if "lock" in self.vals:
-            self.vals["lock"] = (self.vals["lock"] & ~3) | self.a_lock.currentData()
+        lock = self.a_lock.currentData()
+        if "lock" in self.vals and lock is not None:        # "Other": leave the lock bits as they are
+            self.vals["lock"] = (self.vals["lock"] & ~3) | lock
         self.refresh()
         self.changed.emit()
 
@@ -226,11 +237,12 @@ class ConfigEditor(QWidget):
             self.a_eesave.setChecked(not hf & 0x08)
             self.a_bootsz.setCurrentIndex(self.a_bootsz.findData((hf >> 1) & 3))
             self.a_bootrst.setChecked(not hf & 0x01)
+            # a value that isn't in the list (a reserved one) shows as "Other", never as a setting
             i = self.a_bod.findData(ef & 7)
-            self.a_bod.setCurrentIndex(i if i >= 0 else 0)
+            self.a_bod.setCurrentIndex(i if i >= 0 else self.a_bod.count() - 1)
             if "lock" in self.vals:
                 i = self.a_lock.findData(self.vals["lock"] & 3)
-                self.a_lock.setCurrentIndex(i if i >= 0 else 0)
+                self.a_lock.setCurrentIndex(i if i >= 0 else self.a_lock.count() - 1)
         ws = lockout_warnings(self.dev, self.vals)
         self.warn.setText("".join(f"<p style='color:#c33'><b>⚠</b> {w}</p>" for w in ws))
         self.warn.setVisible(bool(ws))

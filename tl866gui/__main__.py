@@ -13,6 +13,8 @@ def main():
     QCoreApplication.setApplicationName("tl866-gui")
     app = QApplication(sys.argv)
     app.setApplicationVersion(__version__)
+    from .wheelguard import install as guard_wheel
+    guard_wheel(app)          # the wheel doesn't change drop-downs the pointer only passes over
     import os
     from PySide6.QtGui import QIcon
     in_flatpak = os.path.exists("/.flatpak-info")

@@ -167,6 +167,7 @@ class MainWindow(QMainWindow):
         self.jed_view.setFont(QFontDatabase.systemFont(QFontDatabase.FixedFont))
         self.tabs.addTab(self.jed_view, "Fuses (JEDEC)")
         self.tabs.currentChanged.connect(lambda _: self._cursor(self._hex().cursor if self._hex() else 0, 1))
+        self.tabs.currentChanged.connect(lambda _: self._hex_actions())
         top.addWidget(self.tabs)
 
         side = QWidget()
@@ -428,6 +429,7 @@ class MainWindow(QMainWindow):
         self.tabs.setTabVisible(0, not d.is_logic and not pld and not d.is_sram)
         self.tabs.setTabVisible(2, (bool(self.buf.config) or self.buf.osccal) and not pld)
         self.tabs.setTabVisible(3, pld)
+        self._hex_actions()
         if pld:
             self.tabs.setCurrentIndex(3)
             self.jed_view.setPlainText(self.jed_text or
@@ -1718,6 +1720,16 @@ class MainWindow(QMainWindow):
             a = self.recent_menu.addAction(p)
             a.triggered.connect(lambda _=False, p=p: self.open_project(p) if p.endswith(".tl866") else self.open_file(p))
         self.recent_menu.setEnabled(bool(rec))
+
+    def _hex_actions(self):
+        """The actions that work on the hex view are only usable on the Code and Data memory tabs:
+        on Config or Fuses (JEDEC) they'd do nothing, so they're greyed out there."""
+        if not hasattr(self, "a_goto"):          # tabs change while the window is being built
+            return
+        on = self._hex() is not None
+        for a in (self.a_fill, self.a_define, self.a_blocksave, self.a_copy, self.a_paste,
+                  self.a_find, self.a_findnext, self.a_goto):
+            a.setEnabled(on)
 
     def _hex(self) -> HexView | None:
         w = self.tabs.currentWidget()

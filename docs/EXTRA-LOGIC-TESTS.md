@@ -1,4 +1,4 @@
-# Extra logic tests
+# Extra logic tests and DRAM quick checks
 
 TL866 Programmer adds tests for 31 logic chip types that minipro's own list doesn't have. All 31 have passed on a real chip. It also adds a quick check for 8 DRAM part numbers (below).
 
@@ -44,7 +44,7 @@ A FAIL on an untested chip may be the test's fault, so please report it on the [
 
 minipro's list has no DRAM, so the app adds these chips. The check runs as a logic test at 5 V logic levels: it writes a few cells for each address and data line and reads each one straight back. The programmer is far too slow for DRAM timing, so it relies on the cells holding their data for that moment, which they do at room temperature. It finds dead chips and bad address lines, data lines and decoders, but it isn't a full memory test. 2 have passed on a real chip; the other 6 are shown in the app as *(untested)*.
 
-The 4464 and 41464, the 44256 and 514256, and the 411000 and 511000 are the same chip under different makers' numbers, and each pair shares one test. Makers' part numbers such as TMS4164, HM50464, KM44C256 or MB81C1000 find these entries too. The 4116 and other DRAMs that need +12 V and −5 V can't be tested. An adapter for the TL866A/CS is in the works that will let tl866-gui test the 4116 too, and run full tests of these and other DRAMs.
+The 4464 and 41464, the 44256 and 514256, and the 411000 and 511000 are the same chip under different makers' numbers, and each pair shares one test. Makers' part numbers such as TMS4164, HM50464, KM44C256 or MB81C1000 find these entries too. The 4116 and other DRAMs that need +12 V and −5 V can't be tested.<!-- github-only --> An adapter for the TL866A/CS is in the works that will let tl866-gui test the 4116 too, and run full tests of these and other DRAMs.<!-- /github-only -->
 
 | Chip | Organisation | Size | Package | Test steps | Found in (examples) | Status |
 |---|---|---|---|---|---|---|

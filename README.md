@@ -183,8 +183,8 @@ GALs use the **Fuses** tab: the fuse map is shown as JEDEC text with its checksu
   chip then fails, often in just one section, and some types can't be tested at all. If a
   standard-TTL part fails, test the LS, ALS, HCT or HC version before deciding the chip is bad.
 * **Extra logic tests:** the app adds tests for 31 logic chip types that minipro's list doesn't
-  have. [Extra logic tests](docs/EXTRA-LOGIC-TESTS.md) lists them, with which ones have passed on a
-  real chip. Tests not yet checked on a real chip are shown in the app as *(untested)* (search for
+  have. *Help ›* [*Extra logic tests and DRAM quick checks*](docs/EXTRA-LOGIC-TESTS.md) lists
+  them, with which ones have passed on a real chip. Tests not yet checked on a real chip are shown in the app as *(untested)* (search for
   "untested" to list them); a FAIL on one of those may be the test's fault, so please report it,
   and a PASS on a known-good chip too.
 * **Missing a logic chip?** Suggest it on the project's Issues page, with the part number and a
@@ -199,8 +199,10 @@ GALs use the **Fuses** tab: the fuse map is shown as JEDEC text with its checksu
   as the RAM test does. It isn't a full memory test: the programmer is far too slow for DRAM
   timing, so the check writes each cell and reads it straight back, within the time a DRAM cell
   holds its data at room temperature. The 4164 and 41256 checks have passed on real chips; the
-  others are marked *(untested)* until one has. They're listed with the
-  [extra logic tests](docs/EXTRA-LOGIC-TESTS.md#dram-quick-checks), and the chip list shows them
+  others are marked *(untested)* until one has. They're listed, with their sizes
+  and some of the systems they're found in, under *Help ›*
+  [*Extra logic tests and DRAM quick checks*](docs/EXTRA-LOGIC-TESTS.md#dram-quick-checks), and the
+  chip list shows them
   under Logic IC as well as RAM/NVRAM. The 4116 and other DRAMs that need +12 V and −5 V can't be
   tested.<!-- github-only --> An adapter for the TL866A/CS is in the works that will let
   tl866-gui test the 4116 too, and run full tests of these and other DRAMs.<!-- /github-only -->

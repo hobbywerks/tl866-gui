@@ -324,6 +324,8 @@ class MainWindow(QMainWindow):
         m.addAction(act("&Help", self.show_help, "F1"))
         m.addAction(act("&16-bit EPROM adapters (27C400 to 27C322)",
                         lambda: self.show_help("EPROM-ADAPTERS.md", "16-bit EPROM adapters")))
+        m.addAction(act("&Extra logic tests and DRAM quick checks",
+                        lambda: self.show_help("EXTRA-LOGIC-TESTS.md", "Extra logic tests and DRAM quick checks")))
         m.addSeparator()
         m.addAction(act("&Project page on GitHub", lambda: self._open_url(PROJECT_URL)))
         m.addAction(act("&Report a problem…", lambda: self._open_url(PROJECT_URL + "/issues")))
@@ -2610,8 +2612,8 @@ class MainWindow(QMainWindow):
         text = "\n".join(l for l in text.splitlines() if not l.lstrip().startswith("!["))
         # parts marked github-only (links to pages that aren't shipped with the app)
         text = re.sub(r"<!-- github-only -->.*?<!-- /github-only -->", "", text, flags=re.S)
-        # the link to the adapter page: that page is in the Help menu, so plain text here
-        text = re.sub(r"\[([^\]]+)\]\(docs/EPROM-ADAPTERS\.md\)", r"\1", text)
+        # links to the pages in the Help menu: plain text here
+        text = re.sub(r"\[([^\]]+)\]\(docs/(EPROM-ADAPTERS|EXTRA-LOGIC-TESTS)\.md[^)]*\)", r"\1", text)
         # other docs pages aren't shipped with the app: their links open the page on GitHub
         text = re.sub(r"\]\(docs/", "](https://github.com/hobbywerks/tl866-gui/blob/main/docs/", text)
         tb.setMarkdown(text)

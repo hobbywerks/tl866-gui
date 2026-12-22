@@ -52,6 +52,7 @@ modules:
       - cp -r tl866gui /app/lib/tl866gui/
       - install -Dm644 README.md /app/share/doc/tl866gui/README.md
       - install -Dm644 docs/EPROM-ADAPTERS.md /app/share/doc/tl866gui/EPROM-ADAPTERS.md
+      - install -Dm644 docs/EXTRA-LOGIC-TESTS.md /app/share/doc/tl866gui/EXTRA-LOGIC-TESTS.md
       - install -Dm644 LICENSE /app/share/licenses/io.github.hobbywerks.tl866-gui/LICENSE
       - if [ -d logos ]; then mkdir -p /app/share/tl866gui/logos && cp -r logos/. /app/share/tl866gui/logos/; fi
       - install -Dm755 flatpak/tl866-gui.sh /app/bin/tl866-gui

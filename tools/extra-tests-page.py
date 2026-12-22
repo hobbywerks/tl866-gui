@@ -75,7 +75,7 @@ def tested_text(rows, what):
 
 n_tested = sum(r[4] == "Tested" for r in rows)
 lines = [
-    "# Extra logic tests",
+    "# Extra logic tests and DRAM quick checks",
     "",
     f"TL866 Programmer adds tests for {len(rows)} logic chip types that minipro's own list doesn't have. "
     + tested_text(rows, "logic") + f" It also adds a quick check for {len(drams)} DRAM part numbers (below).",
@@ -104,8 +104,9 @@ lines += [
     "The 4464 and 41464, the 44256 and 514256, and the 411000 and 511000 are the same chip under "
     "different makers' numbers, and each pair shares one test. Makers' part numbers such as TMS4164, "
     "HM50464, KM44C256 or MB81C1000 find these entries too. The 4116 and "
-    "other DRAMs that need +12 V and −5 V can't be tested. An adapter for the TL866A/CS is in the "
-    "works that will let tl866-gui test the 4116 too, and run full tests of these and other DRAMs.",
+    "other DRAMs that need +12 V and −5 V can't be tested.<!-- github-only --> An adapter for the "
+    "TL866A/CS is in the works that will let tl866-gui test the 4116 too, and run full tests of these and "
+    "other DRAMs.<!-- /github-only -->",
     "",
     "| Chip | Organisation | Size | Package | Test steps | Found in (examples) | Status |",
     "|---|---|---|---|---|---|---|",

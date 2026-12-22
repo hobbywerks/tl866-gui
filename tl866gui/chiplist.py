@@ -11,7 +11,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QDialog, QDialogButtonBox, QHB
                                QComboBox, QLineEdit, QPlainTextEdit, QPushButton, QSplitter, QTableView, QVBoxLayout,
                                QWidget)
 
-from .db import TYPE_NAMES, Database, Device, unsupported_hint, voltage_hint
+from .db import TYPE_NAMES, Database, Device, shows_as, unsupported_hint, voltage_hint
 
 COLUMNS = ("Device", "Description", "Package", "Manufacturer", "Type", "Size", "Chip ID", "Pins")
 LOGIC_COLUMNS = ("Device", "Description", "Package", "Pins", "Test steps", "Test")
@@ -19,9 +19,17 @@ LOGIC_COLUMNS = ("Device", "Description", "Package", "Pins", "Test steps", "Test
 
 def _test_from(d: Device) -> str:
     """Where a logic test comes from, and whether it has been checked on a real chip."""
-    if d.source != "app":
+    if d.source != "app" and not d.dram:
         return "minipro"
     return "Extra, untested" if d.untested else "Extra, tested"
+
+
+def _steps(d: Device) -> int:
+    """Number of test steps; a DRAM quick check builds its steps from dramtest."""
+    if d.dram:
+        from . import dramtest
+        return len(dramtest.vectors(dramtest.CHIPS[d.dram]))
+    return len(d.vectors)
 
 
 def _plain_desc(d: Device) -> str:
@@ -32,7 +40,7 @@ def _plain_desc(d: Device) -> str:
 
 def _key(d: Device, col: int, logic: bool = False):
     if logic:
-        return (d.base.upper(), _plain_desc(d).upper(), d.package, d.pins, len(d.vectors),
+        return (d.base.upper(), _plain_desc(d).upper(), d.package, d.pins, _steps(d),
                 _test_from(d))[col]
     return (d.base.upper(), d.description.upper(), d.package, d.maker.upper(), d.type_name,
             d.code_size + d.data_size, d.chip_id, d.pins)[col]
@@ -76,7 +84,7 @@ class _Model(QAbstractTableModel):
         if role == Qt.DisplayRole:
             if self.logic:
                 return (d.base.replace(",", ", "), _plain_desc(d), d.package, str(d.pins) if d.pins else "",
-                        str(len(d.vectors)), _test_from(d))[idx.column()]
+                        str(_steps(d)), _test_from(d))[idx.column()]
             return (d.base, d.description, d.package, d.maker, d.type_name, d.size_text() if not d.is_logic else "",
                     f"0x{d.chip_id:X}" if d.chip_id else "", str(d.pins) if d.pins else "")[idx.column()]
         if role == Qt.ToolTipRole:
@@ -101,7 +109,7 @@ class _Model(QAbstractTableModel):
 
     def _rebuild(self):
         self.beginResetModel()
-        rows = [d for d in self.all if (self.type is None or d.type == self.type)
+        rows = [d for d in self.all if (self.type is None or shows_as(d, self.type))
                 and all(w in self.hay[id(d)] for w in self.words)]
         c = self.sort_col
         lg = self.logic

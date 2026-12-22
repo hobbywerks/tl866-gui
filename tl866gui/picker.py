@@ -224,7 +224,7 @@ class ChipPicker(QDialog):
         ranked = main + sim
         groups: dict[str, list] = {}
         if not q:
-            rec = [d for d in self.recent() if tf is None or d.type == tf]
+            rec = [d for d in self.recent() if tf is None or dbmod.shows_as(d, tf)]
             if rec:
                 groups[RECENT] = rec
         for d in ranked:

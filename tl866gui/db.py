@@ -406,10 +406,16 @@ def unsupported_hint(q: str, matches: list | None = None) -> str | None:
             "memories, microcontrollers, GALs, static RAM, some DRAMs and 74/40-series logic.")
 
 
+def shows_as(d: Device, type_filter: int) -> bool:
+    """Whether the chip list shows d under a type. The DRAM quick checks run as logic tests,
+    so those DRAMs show under Logic IC as well as RAM/NVRAM."""
+    return d.type == type_filter or (type_filter == 5 and bool(d.dram))
+
+
 def search(devices: list[Device], query: str, type_filter: int | None = None, limit: int = 3000):
     """Return (exact_or_substring, similar) lists of devices."""
     q = query.strip().upper()
-    pool = devices if type_filter is None else [d for d in devices if d.type == type_filter]
+    pool = devices if type_filter is None else [d for d in devices if shows_as(d, type_filter)]
     if not q:
         return pool[:limit], []
     nq = normalise(q)

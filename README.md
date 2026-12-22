@@ -197,8 +197,8 @@ GALs use the **Fuses** tab: the fuse map is shown as JEDEC text with its checksu
   checks every address and data line at 5 V logic levels, using a few cells, and names a bad line
   as the RAM test does. It isn't a full memory test: the programmer is far too slow for DRAM
   timing, so the check writes each cell and reads it straight back, within the time a DRAM cell
-  holds its data at room temperature. The checks are marked *(untested)* until a real chip of
-  each type has passed. The 4116 and other DRAMs that need +12 V and −5 V can't be tested.
+  holds its data at room temperature. The 4164 check has passed on a real chip; the 41256 and
+  4464/41464 checks are marked *(untested)* until one has. The 4116 and other DRAMs that need +12 V and −5 V can't be tested.
 * **Tools › Hardware self-test** checks the programmer's own pin drivers with the socket empty and
   shows all 40 pins. Dirt in the socket shows up as shorted pins.
 

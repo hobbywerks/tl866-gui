@@ -127,6 +127,7 @@ SPANSION = Spansion Inc.
 SST = Silicon Storage Technology, Inc.
 ST = STMicroelectronics
 STANDARD_SRAM = Standard SRAM test
+DRAM_QUICK_CHECK = DRAM quick check
 SUMMIT = Summit Microelectronics, Inc.
 SUNMOON = Sunmoon Technology
 SYNCMOS = SyncMOS Technologies, Inc.

@@ -12,6 +12,21 @@ from .panels import PIC12F6_FOSC
 AVR_MEGA = re.compile(r"ATMEGA(48|88|168|328)P?(A|PA|PB)?$")
 
 
+def avr_layout(base: str) -> dict:
+    """Where the ATmega48/88/168/328 keep their settings (they differ, datasheet section 28.2):
+    "bod": the fuse with BODLEVEL in bits 2:0; "boot": the fuse with BOOTSZ in bits 2:1 and
+    BOOTRST in bit 0 (None on the 48, which has no boot section); "selfprg": the fuse with
+    SELFPRGEN in bit 0 (48 only); "bootsz": the boot section sizes for BOOTSZ 00, 01, 10, 11."""
+    fam = AVR_MEGA.match(base.upper()).group(1)
+    if fam == "328":
+        return {"bod": "efuse", "boot": "hfuse", "selfprg": None,
+                "bootsz": ["2048 words (4 KB)", "1024 words (2 KB)", "512 words (1 KB)", "256 words (512 B)"]}
+    if fam == "48":
+        return {"bod": "hfuse", "boot": None, "selfprg": "efuse", "bootsz": []}
+    return {"bod": "hfuse", "boot": "efuse", "selfprg": None,          # 88 and 168
+            "bootsz": ["1024 words (2 KB)", "512 words (1 KB)", "256 words (512 B)", "128 words (256 B)"]}
+
+
 def lockout_warnings(dev, vals: dict[str, int]) -> list[str]:
     """Settings that make the chip hard or impossible to read or reprogram."""
     w = []
@@ -38,9 +53,9 @@ def lockout_warnings(dev, vals: dict[str, int]) -> list[str]:
         lf = vals.get("lfuse", 0xFF)
         if (lf & 0x0F) == 0x00:
             w.append("External clock selected: without a clock signal on XTAL1 the chip won't respond to ISP.")
-        ef = vals.get("efuse", 0xFF)
-        if b.startswith("ATMEGA328") and ef & 7 < 4:          # BODLEVEL is in the extended fuse on the 328
-            w.append(f"Brown-out level is a reserved value (BODLEVEL = {ef & 7:03b}). Choose a brown-out level "
+        bod = vals.get(avr_layout(b)["bod"], 0xFF) & 7
+        if bod < 4:
+            w.append(f"Brown-out level is a reserved value (BODLEVEL = {bod:03b}). Choose a brown-out level "
                      "before programming the config.")
         if "lock" in vals and (vals["lock"] & 3) == 1:
             w.append("Lock bits are a reserved value (LB = 01). Choose a lock setting before programming the config.")
@@ -126,11 +141,11 @@ class ConfigEditor(QWidget):
         ("Crystal 8–16 MHz, low power (Arduino)", 0x3F), ("Crystal, full swing", 0x37),
         ("Low-frequency crystal 32 kHz", 0x25),
     ]
-    BOOTSZ = [("2048 words (4 KB)", 0), ("1024 words (2 KB)", 1), ("512 words (1 KB)", 2), ("256 words (512 B)", 3)]
     BOD = [("Off", 7), ("1.8 V", 6), ("2.7 V", 5), ("4.3 V", 4)]
     LOCKS = [("No lock", 3), ("Write-protect flash/EEPROM", 2), ("Read and write protect", 0)]
 
     def _avr_mega(self):
+        self.lay = avr_layout(self.dev.base)
         box = QGroupBox("Settings")
         f = QFormLayout(box)
         self.a_clk = QComboBox()
@@ -146,9 +161,10 @@ class ConfigEditor(QWidget):
         self.a_eesave = QCheckBox("Keep EEPROM when the chip is erased (EESAVE)")
         self.a_wdton = QCheckBox("Watchdog always on (WDTON)")
         self.a_bootsz = QComboBox()
-        for name, v in self.BOOTSZ:
+        for v, name in enumerate(self.lay["bootsz"]):
             self.a_bootsz.addItem(name, v)
         self.a_bootrst = QCheckBox("Start in the bootloader (BOOTRST)")
+        self.a_selfprg = QCheckBox("Self-programming enabled (SELFPRGEN)")
         self.a_rst = QCheckBox("Disable the reset pin (RSTDISBL) ⚠")
         self.a_dwen = QCheckBox("debugWIRE on (DWEN) ⚠")
         self.a_spien = QCheckBox("Serial programming enabled (SPIEN)")
@@ -160,14 +176,19 @@ class ConfigEditor(QWidget):
         f.addRow("", self.a_div8)
         f.addRow("", self.a_ckout)
         f.addRow("Brown-out level", self.a_bod)
-        f.addRow("Boot section", self.a_bootsz)
-        for w in (self.a_bootrst, self.a_eesave, self.a_wdton, self.a_spien, self.a_rst, self.a_dwen):
+        if self.lay["boot"]:
+            f.addRow("Boot section", self.a_bootsz)
+            f.addRow("", self.a_bootrst)
+        if self.lay["selfprg"]:
+            f.addRow("", self.a_selfprg)
+        for w in (self.a_eesave, self.a_wdton, self.a_spien, self.a_rst, self.a_dwen):
             f.addRow("", w)
         if "lock" in self.vals:
             f.addRow("Lock bits", self.a_lock)
         for w in (self.a_clk, self.a_bod, self.a_bootsz, self.a_lock):
             w.currentIndexChanged.connect(self._from_avr)
-        for w in (self.a_div8, self.a_ckout, self.a_eesave, self.a_wdton, self.a_bootrst, self.a_rst, self.a_dwen, self.a_spien):
+        for w in (self.a_div8, self.a_ckout, self.a_eesave, self.a_wdton, self.a_bootrst, self.a_selfprg,
+                  self.a_rst, self.a_dwen, self.a_spien):
             w.toggled.connect(self._from_avr)
         return box
 
@@ -185,12 +206,18 @@ class ConfigEditor(QWidget):
         hf = (hf & ~0x20) | (0 if self.a_spien.isChecked() else 0x20)
         hf = (hf & ~0x10) | (0 if self.a_wdton.isChecked() else 0x10)
         hf = (hf & ~0x08) | (0 if self.a_eesave.isChecked() else 0x08)
-        hf = (hf & ~0x06) | (self.a_bootsz.currentData() << 1)
-        hf = (hf & ~0x01) | (0 if self.a_bootrst.isChecked() else 0x01)
+        self.vals.update({k: v & 0xFF for k, v in (("lfuse", lf), ("hfuse", hf), ("efuse", ef)) if k in self.vals})
+        lay = self.lay
+        if lay["boot"]:
+            v = self.vals.get(lay["boot"], 0xFF)
+            v = (v & ~0x06) | (self.a_bootsz.currentData() << 1)
+            self.vals[lay["boot"]] = (v & ~0x01) | (0 if self.a_bootrst.isChecked() else 0x01)
+        if lay["selfprg"]:
+            v = self.vals.get(lay["selfprg"], 0xFF)
+            self.vals[lay["selfprg"]] = (v & ~0x01) | (0 if self.a_selfprg.isChecked() else 0x01)
         bod = self.a_bod.currentData()
         if bod is not None:                                 # "Other": leave BODLEVEL as it is
-            ef = (ef & ~0x07) | bod
-        self.vals.update(lfuse=lf & 0xFF, hfuse=hf & 0xFF, efuse=ef & 0xFF)
+            self.vals[lay["bod"]] = (self.vals.get(lay["bod"], 0xFF) & ~0x07) | bod
         lock = self.a_lock.currentData()
         if "lock" in self.vals and lock is not None:        # "Other": leave the lock bits as they are
             self.vals["lock"] = (self.vals["lock"] & ~3) | lock
@@ -235,10 +262,15 @@ class ConfigEditor(QWidget):
             self.a_spien.setChecked(not hf & 0x20)
             self.a_wdton.setChecked(not hf & 0x10)
             self.a_eesave.setChecked(not hf & 0x08)
-            self.a_bootsz.setCurrentIndex(self.a_bootsz.findData((hf >> 1) & 3))
-            self.a_bootrst.setChecked(not hf & 0x01)
+            lay = self.lay
+            if lay["boot"]:
+                v = self.vals.get(lay["boot"], 0xFF)
+                self.a_bootsz.setCurrentIndex(self.a_bootsz.findData((v >> 1) & 3))
+                self.a_bootrst.setChecked(not v & 0x01)
+            if lay["selfprg"]:
+                self.a_selfprg.setChecked(not self.vals.get(lay["selfprg"], 0xFF) & 0x01)
             # a value that isn't in the list (a reserved one) shows as "Other", never as a setting
-            i = self.a_bod.findData(ef & 7)
+            i = self.a_bod.findData(self.vals.get(lay["bod"], 0xFF) & 7)
             self.a_bod.setCurrentIndex(i if i >= 0 else self.a_bod.count() - 1)
             if "lock" in self.vals:
                 i = self.a_lock.findData(self.vals["lock"] & 3)

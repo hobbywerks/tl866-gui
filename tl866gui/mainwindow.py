@@ -263,7 +263,7 @@ class MainWindow(QMainWindow):
         self.a_define = act("&Define block…", self.define_block, "Ctrl+B")
         self.a_blocksave = act("Block save &as text…", self.block_save_text)
         self.a_fill = act("Fill &block…", self.fill_block)
-        self.a_clear = act("&Clear buffer", self.clear_buffer)
+        self.a_clear = act("&Clear buffer (code, data and config)", self.clear_buffer)
         self.a_swapbuf = act("S&wap the bytes of each word", self.swap_buffer, None, None,
                              "For 16-bit chips: swap high and low bytes all through the buffer")
         self.a_quit = act("E&xit", self.close, "Ctrl+Q")
@@ -2625,10 +2625,20 @@ class MainWindow(QMainWindow):
         dlg.exec()
 
     def clear_buffer(self):
-        if self.dev:
-            self.buf = Buffer(self.dev, self.db.config_for(self.dev), osccal=self.buf.osccal)
-            self._refresh_all()
-            self.status("Buffer cleared to blank", "ok")
+        if not self.dev:
+            return
+        fresh = Buffer(self.dev, self.db.config_for(self.dev), osccal=self.buf.osccal)
+        if (self.buf.code, self.buf.data, self.buf.config) != (fresh.code, fresh.data, fresh.config):
+            # it clears everything, not just the tab you're on: ask before throwing work away
+            r = ask(self, "Clear the buffer",
+                    "Clear the whole buffer? The code and data are set to blank and the config to the "
+                    "chip's defaults.",
+                    [("clear", "Clear buffer"), ("cancel", "Cancel")], default="cancel")
+            if r != "clear":
+                return
+        self.buf = fresh
+        self._refresh_all()
+        self.status("Buffer cleared to blank", "ok")
 
     def not_yet(self):
         QMessageBox.information(self, "Not yet", "Program and Erase come in the next version, together with "

@@ -36,13 +36,17 @@ from tl866gui import dramtest  # noqa: E402
 drams = []
 for part, (test, pins, org, _size) in dramtest.DEVICES.items():
     c = dramtest.CHIPS[test]
-    drams.append((part, f"{org} dynamic RAM", f"DIP{pins}", str(len(dramtest.vectors(c))),
+    steps = len(dramtest.vectors(c))
+    # minipro's TL866A loop: two USB messages per socket pin per step, plus a read-back and its
+    # reply, about 1 ms each
+    secs = steps * (2 * pins + 2) / 1000
+    drams.append((part, f"{org} dynamic RAM", f"DIP{pins}", str(steps), f"about {round(secs / 5) * 5} s",
                   "Untested" if test in dramtest.UNTESTED else "Tested"))
 drams.sort(key=lambda r: (int(r[2][3:]), int(r[0])))
 
 
 def tested_text(rows, what):
-    n = sum(r[4] == "Tested" for r in rows)
+    n = sum(r[-1] == "Tested" for r in rows)
     if n == len(rows):
         return f"All {n} have passed on a real chip."
     return (f"{n} have passed on a real chip; the other {len(rows) - n} "
@@ -83,11 +87,14 @@ lines += [
     "other DRAMs that need +12 V and −5 V can't be tested. An adapter for the TL866A/CS is in the "
     "works that will let tl866-gui test the 4116 too, and run full tests of these and other DRAMs.",
     "",
-    "| Chip | Description | Package | Test steps | Status |",
-    "|---|---|---|---|---|",
+    "The times are estimates: the programmer sets one pin at a time over USB, so a step takes "
+    "about 35 to 45 ms, depending on the pin count.",
+    "",
+    "| Chip | Description | Package | Test steps | Test time | Status |",
+    "|---|---|---|---|---|---|",
 ]
 lines += ["| " + " | ".join(r) + " |" for r in drams]
 with open(OUT, "w") as f:
     f.write("\n".join(lines) + "\n")
 print(f"Wrote {os.path.relpath(OUT, ROOT)}: {len(rows)} logic chips, {n_tested} tested; "
-      f"{len(drams)} DRAMs, {sum(r[4] == 'Tested' for r in drams)} tested.")
+      f"{len(drams)} DRAMs, {sum(r[-1] == 'Tested' for r in drams)} tested.")

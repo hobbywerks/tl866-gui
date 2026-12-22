@@ -46,13 +46,15 @@ minipro's list has no DRAM, so the app adds these chips. The check runs as a log
 
 The 4464 and 41464, the 44256 and 514256, and the 411000 and 511000 are the same chip under different makers' numbers, and each pair shares one test. Makers' part numbers such as TMS4164, HM50464, KM44C256 or MB81C1000 find these entries too. The 4116 and other DRAMs that need +12 V and −5 V can't be tested. An adapter for the TL866A/CS is in the works that will let tl866-gui test the 4116 too, and run full tests of these and other DRAMs.
 
-| Chip | Description | Package | Test steps | Status |
-|---|---|---|---|---|
-| 4164 | 64K × 1 dynamic RAM | DIP16 | 434 | Tested |
-| 41256 | 256K × 1 dynamic RAM | DIP16 | 486 | Tested |
-| 4464 | 64K × 4 dynamic RAM | DIP18 | 434 | Untested |
-| 41464 | 64K × 4 dynamic RAM | DIP18 | 434 | Untested |
-| 411000 | 1M × 1 dynamic RAM | DIP18 | 538 | Untested |
-| 511000 | 1M × 1 dynamic RAM | DIP18 | 538 | Untested |
-| 44256 | 256K × 4 dynamic RAM | DIP20 | 486 | Untested |
-| 514256 | 256K × 4 dynamic RAM | DIP20 | 486 | Untested |
+The times are estimates: the programmer sets one pin at a time over USB, so a step takes about 35 to 45 ms, depending on the pin count.
+
+| Chip | Description | Package | Test steps | Test time | Status |
+|---|---|---|---|---|---|
+| 4164 | 64K × 1 dynamic RAM | DIP16 | 434 | about 15 s | Tested |
+| 41256 | 256K × 1 dynamic RAM | DIP16 | 486 | about 15 s | Tested |
+| 4464 | 64K × 4 dynamic RAM | DIP18 | 434 | about 15 s | Untested |
+| 41464 | 64K × 4 dynamic RAM | DIP18 | 434 | about 15 s | Untested |
+| 411000 | 1M × 1 dynamic RAM | DIP18 | 538 | about 20 s | Untested |
+| 511000 | 1M × 1 dynamic RAM | DIP18 | 538 | about 20 s | Untested |
+| 44256 | 256K × 4 dynamic RAM | DIP20 | 486 | about 20 s | Untested |
+| 514256 | 256K × 4 dynamic RAM | DIP20 | 486 | about 20 s | Untested |

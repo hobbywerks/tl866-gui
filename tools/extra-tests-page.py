@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Writes docs/EXTRA-LOGIC-TESTS.md: the table of the app's extra logic tests, tested and untested,
-in part-number order (74 series, then 4000 series). tools/mark-tested.sh runs it after marking.
+in part-number order (74 series, then 4000 series), then the DRAM quick checks (dramtest.py). tools/mark-tested.sh runs it after marking.
 Run by hand:  python3 tools/extra-tests-page.py"""
 import os
 import re
@@ -30,13 +30,31 @@ for ic in sorted(ics, key=lambda e: order(e.get("name"))):
     rows.append((name, logic_description(name), f"DIP{ic.get('pins')}",
                  str(len(ic.findall("vector"))), "Untested" if name in untested else "Tested"))
 
+# DRAM quick checks: built in tl866gui/dramtest.py, one picker entry per part number
+from tl866gui import dramtest  # noqa: E402
+
+drams = []
+for part, (test, pins, org, _size) in dramtest.DEVICES.items():
+    c = dramtest.CHIPS[test]
+    drams.append((part, f"{org} dynamic RAM", f"DIP{pins}", str(len(dramtest.vectors(c))),
+                  "Untested" if test in dramtest.UNTESTED else "Tested"))
+drams.sort(key=lambda r: (int(r[2][3:]), int(r[0])))
+
+
+def tested_text(rows, what):
+    n = sum(r[4] == "Tested" for r in rows)
+    if n == len(rows):
+        return f"All {n} have passed on a real chip."
+    return (f"{n} have passed on a real chip; the other {len(rows) - n} "
+            f"{'is' if len(rows) - n == 1 else 'are'} shown in the app as *(untested)*.")
+
+
 n_tested = sum(r[4] == "Tested" for r in rows)
 lines = [
     "# Extra logic tests",
     "",
     f"TL866 Programmer adds tests for {len(rows)} logic chip types that minipro's own list doesn't have. "
-    f"{n_tested} have passed on a real chip; the other {len(rows) - n_tested} are shown in the app as "
-    "*(untested)*.",
+    + tested_text(rows, "logic") + " It also adds a quick check for 4 DRAM types (below).",
     "",
     "Each test is for the part number, so it covers every maker and 5 V family of that part "
     "(e.g. 74LS169 and 74HC169, or CD4094BE and HEF4094BP), as minipro's own tests do.",
@@ -49,6 +67,25 @@ lines = [
     "|---|---|---|---|---|",
 ]
 lines += ["| " + " | ".join(r) + " |" for r in rows]
+lines += [
+    "",
+    "## DRAM quick checks",
+    "",
+    "minipro's list has no DRAM, so the app adds these chips. The check runs as a logic test at 5 V "
+    "logic levels: it writes a few cells for each address and data line and reads each one straight "
+    "back. The programmer is far too slow for DRAM timing, so it relies on the cells holding their "
+    "data for that moment, which they do at room temperature. It finds dead chips and bad address "
+    "lines, data lines and decoders, but it isn't a full memory test. " + tested_text(drams, "dram"),
+    "",
+    "The 4464 and 41464 are the same 64K × 4 chip under different makers' numbers and share one "
+    "test. Makers' part numbers such as TMS4164 or HM50464 find these entries too. The 4116 and "
+    "other DRAMs that need +12 V and −5 V can't be tested.",
+    "",
+    "| Chip | Description | Package | Test steps | Status |",
+    "|---|---|---|---|---|",
+]
+lines += ["| " + " | ".join(r) + " |" for r in drams]
 with open(OUT, "w") as f:
     f.write("\n".join(lines) + "\n")
-print(f"Wrote {os.path.relpath(OUT, ROOT)}: {len(rows)} chips, {n_tested} tested.")
+print(f"Wrote {os.path.relpath(OUT, ROOT)}: {len(rows)} logic chips, {n_tested} tested; "
+      f"{len(drams)} DRAMs, {sum(r[4] == 'Tested' for r in drams)} tested.")

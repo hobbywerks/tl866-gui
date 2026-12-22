@@ -2,13 +2,14 @@
 
 A Linux program for the TL866A and TL866CS chip programmers, built on the open-source
 [minipro](https://gitlab.com/DavidGriffith/minipro) command-line tool. It reads, programs,
-verifies and tests EPROMs, EEPROMs, flash, microcontrollers, GALs, logic ICs and static RAM.
+verifies and tests EPROMs, EEPROMs, flash, microcontrollers, GALs, logic ICs, static RAM and
+some DRAMs.
 It also programs the 27C400, 27C800, 27C160 and 27C322 16-bit EPROMs through a 27C4096-style
 adapter.
 
 GPL-3.0-or-later. It never connects to the internet and never updates itself. The chip list
-is minipro's own (`infoic.xml` and `logicic.xml`), plus the adapter EPROMs and extra logic tests
-this app adds.
+is minipro's own (`infoic.xml` and `logicic.xml`), plus the adapter EPROMs, extra logic tests and
+DRAM quick checks this app adds.
 
 ![Main window with a 27C128 read into the buffer](docs/screenshots/main-window.png)
 
@@ -67,8 +68,8 @@ it for you.
 
 *Tools › Chip list* shows every supported chip as a table you can filter and sort, by part,
 description, package, manufacturer, type, size or chip ID, with the chip's own entry from minipro's chip list
-underneath. The Type box narrows it to one kind of chip: *Logic* lists the logic ICs with their
-description, pin count, number of test steps and where the test comes from. Double-click a row to select that chip.
+underneath. The Type box narrows it to one kind of chip: *Logic* lists the logic ICs, and the DRAM
+quick checks, with their description, pin count, number of test steps and where the test comes from. Double-click a row to select that chip.
 
 ## Reading, verifying and blank checking
 
@@ -197,8 +198,10 @@ GALs use the **Fuses** tab: the fuse map is shown as JEDEC text with its checksu
   checks every address and data line at 5 V logic levels, using a few cells, and names a bad line
   as the RAM test does. It isn't a full memory test: the programmer is far too slow for DRAM
   timing, so the check writes each cell and reads it straight back, within the time a DRAM cell
-  holds its data at room temperature. The 4164 check has passed on a real chip; the 41256 and
-  4464/41464 checks are marked *(untested)* until one has. The 4116 and other DRAMs that need +12 V and −5 V can't be tested.
+  holds its data at room temperature. The 4164 and 41256 checks have passed on real chips; the
+  4464/41464 check is marked *(untested)* until one has. They're listed with the
+  [extra logic tests](docs/EXTRA-LOGIC-TESTS.md#dram-quick-checks), and the chip list shows them
+  under Logic IC as well as RAM/NVRAM. The 4116 and other DRAMs that need +12 V and −5 V can't be tested.
 * **Tools › Hardware self-test** checks the programmer's own pin drivers with the socket empty and
   shows all 40 pins. Dirt in the socket shows up as shorted pins.
 

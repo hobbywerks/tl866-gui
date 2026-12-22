@@ -1,6 +1,6 @@
 # Extra logic tests
 
-TL866 Programmer adds tests for 31 logic chip types that minipro's own list doesn't have. 31 have passed on a real chip; the other 0 are shown in the app as *(untested)*.
+TL866 Programmer adds tests for 31 logic chip types that minipro's own list doesn't have. All 31 have passed on a real chip. It also adds a quick check for 4 DRAM types (below).
 
 Each test is for the part number, so it covers every maker and 5 V family of that part (e.g. 74LS169 and 74HC169, or CD4094BE and HEF4094BP), as minipro's own tests do.
 
@@ -39,3 +39,16 @@ A FAIL on an untested chip may be the test's fault, so please report it on the [
 | 40160 | Synchronous decade counter, asynchronous reset | DIP16 | 19 | Tested |
 | 40194 | 4-bit bidirectional universal shift register | DIP16 | 13 | Tested |
 | 40257 | Quad 2-to-1 data selector/multiplexer, 3-state outputs | DIP16 | 15 | Tested |
+
+## DRAM quick checks
+
+minipro's list has no DRAM, so the app adds these chips. The check runs as a logic test at 5 V logic levels: it writes a few cells for each address and data line and reads each one straight back. The programmer is far too slow for DRAM timing, so it relies on the cells holding their data for that moment, which they do at room temperature. It finds dead chips and bad address lines, data lines and decoders, but it isn't a full memory test. 2 have passed on a real chip; the other 2 are shown in the app as *(untested)*.
+
+The 4464 and 41464 are the same 64K × 4 chip under different makers' numbers and share one test. Makers' part numbers such as TMS4164 or HM50464 find these entries too. The 4116 and other DRAMs that need +12 V and −5 V can't be tested.
+
+| Chip | Description | Package | Test steps | Status |
+|---|---|---|---|---|
+| 4164 | 64K × 1 dynamic RAM | DIP16 | 434 | Tested |
+| 41256 | 256K × 1 dynamic RAM | DIP16 | 486 | Tested |
+| 4464 | 64K × 4 dynamic RAM | DIP18 | 434 | Untested |
+| 41464 | 64K × 4 dynamic RAM | DIP18 | 434 | Untested |

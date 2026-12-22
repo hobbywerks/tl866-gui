@@ -52,7 +52,7 @@ DEVICES = {
 }
 MAKER = "DRAM quick check"
 # Tests not yet passed by a real, known-good chip. Remove a name once one passes.
-UNTESTED = {"DRAM41256-TEST", "DRAM4464-TEST"}
+UNTESTED = {"DRAM4464-TEST"}
 
 
 def devices() -> list:

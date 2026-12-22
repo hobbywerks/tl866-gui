@@ -2612,6 +2612,8 @@ class MainWindow(QMainWindow):
         text = re.sub(r"<!-- github-only -->.*?<!-- /github-only -->", "", text, flags=re.S)
         # the link to the adapter page: that page is in the Help menu, so plain text here
         text = re.sub(r"\[([^\]]+)\]\(docs/EPROM-ADAPTERS\.md\)", r"\1", text)
+        # other docs pages aren't shipped with the app: their links open the page on GitHub
+        text = re.sub(r"\]\(docs/", "](https://github.com/hobbywerks/tl866-gui/blob/main/docs/", text)
         tb.setMarkdown(text)
         lay.addWidget(tb)
         bb = QDialogButtonBox(QDialogButtonBox.Close)

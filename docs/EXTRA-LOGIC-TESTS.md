@@ -46,15 +46,13 @@ minipro's list has no DRAM, so the app adds these chips. The check runs as a log
 
 The 4464 and 41464, the 44256 and 514256, and the 411000 and 511000 are the same chip under different makers' numbers, and each pair shares one test. Makers' part numbers such as TMS4164, HM50464, KM44C256 or MB81C1000 find these entries too. The 4116 and other DRAMs that need +12 V and −5 V can't be tested. An adapter for the TL866A/CS is in the works that will let tl866-gui test the 4116 too, and run full tests of these and other DRAMs.
 
-The times are estimates: the programmer sets one pin at a time over USB, so a step takes about 35 to 45 ms, depending on the pin count.
-
-| Chip | Description | Package | Test steps | Test time | Status |
-|---|---|---|---|---|---|
-| 4164 | 64K × 1 dynamic RAM | DIP16 | 434 | about 15 s | Tested |
-| 41256 | 256K × 1 dynamic RAM | DIP16 | 486 | about 15 s | Tested |
-| 4464 | 64K × 4 dynamic RAM | DIP18 | 434 | about 15 s | Untested |
-| 41464 | 64K × 4 dynamic RAM | DIP18 | 434 | about 15 s | Untested |
-| 411000 | 1M × 1 dynamic RAM | DIP18 | 538 | about 20 s | Untested |
-| 511000 | 1M × 1 dynamic RAM | DIP18 | 538 | about 20 s | Untested |
-| 44256 | 256K × 4 dynamic RAM | DIP20 | 486 | about 20 s | Untested |
-| 514256 | 256K × 4 dynamic RAM | DIP20 | 486 | about 20 s | Untested |
+| Chip | Description | Size | Package | Test steps | Found in (examples) | Status |
+|---|---|---|---|---|---|---|
+| 4164 | 64K × 1 dynamic RAM | 64 Kbit (8 KB) | DIP16 | 434 | Commodore 64 (early boards), Apple IIe, IBM PC, Atari 800XL, Amstrad CPC 464, TRS-80 Color Computer 2 | Tested |
+| 41256 | 256K × 1 dynamic RAM | 256 Kbit (32 KB) | DIP16 | 486 | IBM PC/XT (256–640 KB boards), Atari 520ST and 1040ST, Macintosh 512K | Tested |
+| 4464 | 64K × 4 dynamic RAM | 256 Kbit (32 KB) | DIP18 | 434 | Commodore 64C (later boards: two 64K × 4 chips instead of eight 4164s) | Untested |
+| 41464 | 64K × 4 dynamic RAM | 256 Kbit (32 KB) | DIP18 | 434 | Commodore 64C (later boards: two 64K × 4 chips instead of eight 4164s) | Untested |
+| 411000 | 1M × 1 dynamic RAM | 1 Mbit (128 KB) | DIP18 | 538 | 286 and 386 PC motherboards and memory cards | Untested |
+| 511000 | 1M × 1 dynamic RAM | 1 Mbit (128 KB) | DIP18 | 538 | 286 and 386 PC motherboards and memory cards | Untested |
+| 44256 | 256K × 4 dynamic RAM | 1 Mbit (128 KB) | DIP20 | 486 | VGA cards, 286 and 386 PC motherboards | Untested |
+| 514256 | 256K × 4 dynamic RAM | 1 Mbit (128 KB) | DIP20 | 486 | VGA cards, 286 and 386 PC motherboards | Untested |

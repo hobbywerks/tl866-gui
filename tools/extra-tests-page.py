@@ -33,16 +33,36 @@ for ic in sorted(ics, key=lambda e: order(e.get("name"))):
 # DRAM quick checks: built in tl866gui/dramtest.py, one picker entry per part number
 from tl866gui import dramtest  # noqa: E402
 
+# Where each DRAM type turns up: a few well-known examples, not a complete list
+USES = {
+    "4164": "Commodore 64 (early boards), Apple IIe, IBM PC, Atari 800XL, Amstrad CPC 464, "
+            "TRS-80 Color Computer 2",
+    "41256": "IBM PC/XT (256–640 KB boards), Atari 520ST and 1040ST, Macintosh 512K",
+    "4464": "Commodore 64C (later boards: two 64K × 4 chips instead of eight 4164s)",
+    "41464": "Commodore 64C (later boards: two 64K × 4 chips instead of eight 4164s)",
+    "44256": "VGA cards, 286 and 386 PC motherboards",
+    "514256": "VGA cards, 286 and 386 PC motherboards",
+    "411000": "286 and 386 PC motherboards and memory cards",
+    "511000": "286 and 386 PC motherboards and memory cards",
+}
+
+
+def kbits(n_bytes):
+    k = n_bytes * 8 // 1024
+    return f"{k // 1024} Mbit" if k >= 1024 else f"{k} Kbit"
+
+
+def kbytes(n_bytes):
+    return f"{n_bytes // 1024} KB"
+
+
 drams = []
-for part, (test, pins, org, _size) in dramtest.DEVICES.items():
+for part, (test, pins, org, size) in dramtest.DEVICES.items():
     c = dramtest.CHIPS[test]
-    steps = len(dramtest.vectors(c))
-    # minipro's TL866A loop: two USB messages per socket pin per step, plus a read-back and its
-    # reply, about 1 ms each
-    secs = steps * (2 * pins + 2) / 1000
-    drams.append((part, f"{org} dynamic RAM", f"DIP{pins}", str(steps), f"about {round(secs / 5) * 5} s",
+    drams.append((part, f"{org} dynamic RAM", f"{kbits(size)} ({kbytes(size)})", f"DIP{pins}",
+                  str(len(dramtest.vectors(c))), USES.get(part, ""),
                   "Untested" if test in dramtest.UNTESTED else "Tested"))
-drams.sort(key=lambda r: (int(r[2][3:]), int(r[0])))
+drams.sort(key=lambda r: (int(r[3][3:]), int(r[0])))
 
 
 def tested_text(rows, what):
@@ -87,11 +107,8 @@ lines += [
     "other DRAMs that need +12 V and −5 V can't be tested. An adapter for the TL866A/CS is in the "
     "works that will let tl866-gui test the 4116 too, and run full tests of these and other DRAMs.",
     "",
-    "The times are estimates: the programmer sets one pin at a time over USB, so a step takes "
-    "about 35 to 45 ms, depending on the pin count.",
-    "",
-    "| Chip | Description | Package | Test steps | Test time | Status |",
-    "|---|---|---|---|---|---|",
+    "| Chip | Description | Size | Package | Test steps | Found in (examples) | Status |",
+    "|---|---|---|---|---|---|---|",
 ]
 lines += ["| " + " | ".join(r) + " |" for r in drams]
 with open(OUT, "w") as f:

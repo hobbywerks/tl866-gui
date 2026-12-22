@@ -59,7 +59,7 @@ def kbytes(n_bytes):
 drams = []
 for part, (test, pins, org, size) in dramtest.DEVICES.items():
     c = dramtest.CHIPS[test]
-    drams.append((part, f"{org} dynamic RAM", f"{kbits(size)} ({kbytes(size)})", f"DIP{pins}",
+    drams.append((part, org, f"{kbits(size)} ({kbytes(size)})", f"DIP{pins}",
                   str(len(dramtest.vectors(c))), USES.get(part, ""),
                   "Untested" if test in dramtest.UNTESTED else "Tested"))
 drams.sort(key=lambda r: (int(r[3][3:]), int(r[0])))
@@ -107,7 +107,7 @@ lines += [
     "other DRAMs that need +12 V and −5 V can't be tested. An adapter for the TL866A/CS is in the "
     "works that will let tl866-gui test the 4116 too, and run full tests of these and other DRAMs.",
     "",
-    "| Chip | Description | Size | Package | Test steps | Found in (examples) | Status |",
+    "| Chip | Organisation | Size | Package | Test steps | Found in (examples) | Status |",
     "|---|---|---|---|---|---|---|",
 ]
 lines += ["| " + " | ".join(r) + " |" for r in drams]

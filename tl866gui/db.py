@@ -234,7 +234,7 @@ class Database:
             self.devices.extend(banked.devices(carrier))
 
     def _add_dram(self):
-        """4164, 41256, 4464/41464: no DRAM in minipro's TL866A/CS list, so added here."""
+        """The DRAM quick checks (dramtest.DEVICES): no DRAM in minipro's TL866A/CS list, so added here."""
         from . import dramtest
         self.devices = [d for d in self.devices if not getattr(d, "dram", "")]
         self.devices.extend(dramtest.devices())

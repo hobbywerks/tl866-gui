@@ -1,6 +1,6 @@
 # Extra logic tests
 
-TL866 Programmer adds tests for 31 logic chip types that minipro's own list doesn't have. All 31 have passed on a real chip. It also adds a quick check for 4 DRAM types (below).
+TL866 Programmer adds tests for 31 logic chip types that minipro's own list doesn't have. All 31 have passed on a real chip. It also adds a quick check for 8 DRAM part numbers (below).
 
 Each test is for the part number, so it covers every maker and 5 V family of that part (e.g. 74LS169 and 74HC169, or CD4094BE and HEF4094BP), as minipro's own tests do.
 
@@ -42,9 +42,9 @@ A FAIL on an untested chip may be the test's fault, so please report it on the [
 
 ## DRAM quick checks
 
-minipro's list has no DRAM, so the app adds these chips. The check runs as a logic test at 5 V logic levels: it writes a few cells for each address and data line and reads each one straight back. The programmer is far too slow for DRAM timing, so it relies on the cells holding their data for that moment, which they do at room temperature. It finds dead chips and bad address lines, data lines and decoders, but it isn't a full memory test. 2 have passed on a real chip; the other 2 are shown in the app as *(untested)*.
+minipro's list has no DRAM, so the app adds these chips. The check runs as a logic test at 5 V logic levels: it writes a few cells for each address and data line and reads each one straight back. The programmer is far too slow for DRAM timing, so it relies on the cells holding their data for that moment, which they do at room temperature. It finds dead chips and bad address lines, data lines and decoders, but it isn't a full memory test. 2 have passed on a real chip; the other 6 are shown in the app as *(untested)*.
 
-The 4464 and 41464 are the same 64K × 4 chip under different makers' numbers and share one test. Makers' part numbers such as TMS4164 or HM50464 find these entries too. The 4116 and other DRAMs that need +12 V and −5 V can't be tested. An adapter for the TL866A/CS is in the works that will let tl866-gui test the 4116 too, and run full tests of these and other DRAMs.
+The 4464 and 41464, the 44256 and 514256, and the 411000 and 511000 are the same chip under different makers' numbers, and each pair shares one test. Makers' part numbers such as TMS4164, HM50464, KM44C256 or MB81C1000 find these entries too. The 4116 and other DRAMs that need +12 V and −5 V can't be tested. An adapter for the TL866A/CS is in the works that will let tl866-gui test the 4116 too, and run full tests of these and other DRAMs.
 
 | Chip | Description | Package | Test steps | Status |
 |---|---|---|---|---|
@@ -52,3 +52,7 @@ The 4464 and 41464 are the same 64K × 4 chip under different makers' numbers an
 | 41256 | 256K × 1 dynamic RAM | DIP16 | 486 | Tested |
 | 4464 | 64K × 4 dynamic RAM | DIP18 | 434 | Untested |
 | 41464 | 64K × 4 dynamic RAM | DIP18 | 434 | Untested |
+| 411000 | 1M × 1 dynamic RAM | DIP18 | 538 | Untested |
+| 511000 | 1M × 1 dynamic RAM | DIP18 | 538 | Untested |
+| 44256 | 256K × 4 dynamic RAM | DIP20 | 486 | Untested |
+| 514256 | 256K × 4 dynamic RAM | DIP20 | 486 | Untested |

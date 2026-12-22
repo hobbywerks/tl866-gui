@@ -193,13 +193,13 @@ GALs use the **Fuses** tab: the fuse map is shown as JEDEC text with its checksu
   628512. Select the RAM and press **Test**. It checks every address and data line at 5 V logic
   levels (never the programming voltage) and names a bad line, e.g. "A7 (chip pin 1) looks stuck
   or not connected", marking it on the socket drawing.
-* **DRAM quick check** for the 4164, 41256 and 4464/41464 (also found by makers' part numbers
-  such as TMS4164 or HM50464). minipro has no DRAM, so the app adds these entries. **Test**
+* **DRAM quick check** for the 4164, 41256, 4464/41464, 44256/514256 and 411000/511000 (also
+  found by makers' part numbers such as TMS4164, HM50464, KM44C256 or MB81C1000). minipro has no DRAM, so the app adds these entries. **Test**
   checks every address and data line at 5 V logic levels, using a few cells, and names a bad line
   as the RAM test does. It isn't a full memory test: the programmer is far too slow for DRAM
   timing, so the check writes each cell and reads it straight back, within the time a DRAM cell
   holds its data at room temperature. The 4164 and 41256 checks have passed on real chips; the
-  4464/41464 check is marked *(untested)* until one has. They're listed with the
+  others are marked *(untested)* until one has. They're listed with the
   [extra logic tests](docs/EXTRA-LOGIC-TESTS.md#dram-quick-checks), and the chip list shows them
   under Logic IC as well as RAM/NVRAM. The 4116 and other DRAMs that need +12 V and −5 V can't be
   tested.<!-- github-only --> An adapter for the TL866A/CS is in the works that will let

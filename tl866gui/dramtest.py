@@ -1,5 +1,5 @@
-"""DRAM quick check (4164, 41256, 4464/41464) built from minipro's logic-IC tester, like the SRAM
-test in ramtest.py: 5 V logic levels only, never the programming voltage.
+"""DRAM quick check (4164, 41256, 4464/41464, 44256/514256, 411000/511000) built from minipro's
+logic-IC tester, like the SRAM test in ramtest.py: 5 V logic levels only, never the programming voltage.
 
 The tester is slow: it sets one pin per USB message, so a step takes tens of milliseconds, far
 outside DRAM timing (a row may stay selected for about 10 µs, and every row needs a refresh within
@@ -21,7 +21,8 @@ import re
 
 # Chip pin numbers (1-based) from the standard pinouts. "addr" is A0 upward (each pin carries a
 # row bit and then a column bit). x1 parts have "din"/"dout"; x4 parts have "dq" and "oe".
-# "high" pins are held at logic 1 (pin 1 of a 4164 is unused, or /REFRESH on a few makes).
+# "high" pins are held at logic 1 (pin 1 of a 4164 is unused, or /REFRESH on a few makes);
+# "low" pins at logic 0 (unused pins, and the 1M x 1's TF pin, which only acts above Vcc).
 CHIPS = {
     "DRAM4164-TEST": {          # 64K x 1, 16-pin
         "parts": ["4164", "4864", "4564", "3764"],
@@ -38,6 +39,16 @@ CHIPS = {
         "pins": 18, "addr": [14, 13, 12, 11, 8, 7, 6, 10],
         "dq": [2, 3, 15, 17], "oe": 1, "we": 4, "ras": 5, "cas": 16, "vcc": 9, "gnd": 18,
     },
+    "DRAM44256-TEST": {         # 256K x 4, 20-pin; pin 5 unused (A9 on the 1M x 4 514400), held low
+        "parts": ["44256", "514256", "814256", "424256", "44C256", "4C4256"],
+        "pins": 20, "addr": [6, 7, 8, 9, 11, 12, 13, 14, 15],
+        "dq": [1, 2, 18, 19], "oe": 16, "we": 3, "ras": 4, "cas": 17, "vcc": 10, "gnd": 20, "low": [5],
+    },
+    "DRAM411000-TEST": {        # 1M x 1, 18-pin; pin 4 unused or TF (test mode only above Vcc), held low
+        "parts": ["411000", "421000", "511000", "41C1000", "81C1000", "4C1024"],
+        "pins": 18, "addr": [5, 6, 7, 8, 10, 11, 12, 13, 14, 15],
+        "din": 1, "dout": 17, "we": 2, "ras": 3, "cas": 16, "vcc": 9, "gnd": 18, "low": [4],
+    },
 }
 
 INIT_CYCLES = 8          # /RAS cycles a DRAM needs after power-up before it's used
@@ -49,10 +60,14 @@ DEVICES = {
     "41256": ("DRAM41256-TEST", 16, "256K × 1", 32 * 1024),
     "4464": ("DRAM4464-TEST", 18, "64K × 4", 32 * 1024),
     "41464": ("DRAM4464-TEST", 18, "64K × 4", 32 * 1024),
+    "44256": ("DRAM44256-TEST", 20, "256K × 4", 128 * 1024),
+    "514256": ("DRAM44256-TEST", 20, "256K × 4", 128 * 1024),
+    "411000": ("DRAM411000-TEST", 18, "1M × 1", 128 * 1024),
+    "511000": ("DRAM411000-TEST", 18, "1M × 1", 128 * 1024),
 }
 MAKER = "DRAM quick check"
 # Tests not yet passed by a real, known-good chip. Remove a name once one passes.
-UNTESTED = {"DRAM4464-TEST"}
+UNTESTED = {"DRAM4464-TEST", "DRAM44256-TEST", "DRAM411000-TEST"}
 
 
 def devices() -> list:
@@ -74,10 +89,14 @@ def ic_xml(name: str) -> str:
 
 def test_for(part: str) -> str | None:
     """Which test covers a part number such as TMS4164-15 or HM50464P."""
-    digits = re.sub(r"[^0-9]", " ", part.upper()).split()
+    up = part.upper()
+    digits = re.sub(r"[^0-9]", " ", up).split()
     for name, c in CHIPS.items():
         for p in c["parts"]:
-            if any(d == p or (len(d) > len(p) and d.startswith(p)) for d in digits):
+            if p.isdigit():
+                if any(d == p or (len(d) > len(p) and d.startswith(p)) for d in digits):
+                    return name
+            elif re.search(rf"(?<![0-9]){p}", up):       # KM44C256, MB81C1000: a letter in the number
                 return name
     return None
 
@@ -115,6 +134,8 @@ class _Builder:
             v[p - 1] = str((s["addr"] >> i) & 1)
         for p in c.get("high", []):
             v[p - 1] = "1"
+        for p in c.get("low", []):
+            v[p - 1] = "0"
         v[c["ras"] - 1], v[c["cas"] - 1], v[c["we"] - 1] = str(s["ras"]), str(s["cas"]), str(s["we"])
         if "oe" in c:
             v[c["oe"] - 1] = str(s["oe"])

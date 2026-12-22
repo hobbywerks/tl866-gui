@@ -79,8 +79,8 @@ lines += [
     "",
     "The 4464 and 41464 are the same 64K × 4 chip under different makers' numbers and share one "
     "test. Makers' part numbers such as TMS4164 or HM50464 find these entries too. The 4116 and "
-    "other DRAMs that need +12 V and −5 V can't be tested. An adapter is in the works that will "
-    "test the 4116 too, and run full tests of these and other DRAMs.",
+    "other DRAMs that need +12 V and −5 V can't be tested. An adapter for the TL866A/CS is in the "
+    "works that will let tl866-gui test the 4116 too, and run full tests of these and other DRAMs.",
     "",
     "| Chip | Description | Package | Test steps | Status |",
     "|---|---|---|---|---|",

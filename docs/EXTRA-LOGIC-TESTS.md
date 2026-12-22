@@ -44,7 +44,7 @@ A FAIL on an untested chip may be the test's fault, so please report it on the [
 
 minipro's list has no DRAM, so the app adds these chips. The check runs as a logic test at 5 V logic levels: it writes a few cells for each address and data line and reads each one straight back. The programmer is far too slow for DRAM timing, so it relies on the cells holding their data for that moment, which they do at room temperature. It finds dead chips and bad address lines, data lines and decoders, but it isn't a full memory test. 2 have passed on a real chip; the other 2 are shown in the app as *(untested)*.
 
-The 4464 and 41464 are the same 64K × 4 chip under different makers' numbers and share one test. Makers' part numbers such as TMS4164 or HM50464 find these entries too. The 4116 and other DRAMs that need +12 V and −5 V can't be tested.
+The 4464 and 41464 are the same 64K × 4 chip under different makers' numbers and share one test. Makers' part numbers such as TMS4164 or HM50464 find these entries too. The 4116 and other DRAMs that need +12 V and −5 V can't be tested. An adapter is in the works that will test the 4116 too, and run full tests of these and other DRAMs.
 
 | Chip | Description | Package | Test steps | Status |
 |---|---|---|---|---|

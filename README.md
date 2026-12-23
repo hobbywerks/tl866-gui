@@ -202,10 +202,8 @@ GALs use the **Fuses** tab: the fuse map is shown as JEDEC text with its checksu
   others are marked *(untested)* until one has. They're listed, with their sizes
   and some of the systems they're found in, under *Help ›*
   [*Extra logic tests and DRAM quick checks*](docs/EXTRA-LOGIC-TESTS.md#dram-quick-checks), and the
-  chip list shows them
-  under Logic IC as well as RAM/NVRAM. The 4116 and other DRAMs that need +12 V and −5 V can't be
-  tested.<!-- github-only --> An adapter for the TL866A/CS is in the works that will let
-  tl866-gui test the 4116 too, and run full tests of these and other DRAMs.<!-- /github-only -->
+  chip list shows them under Logic IC as well as RAM/NVRAM. The 4116 and other DRAMs that need
+  +12 V and −5 V can't be tested.
 * **Tools › Hardware self-test** checks the programmer's own pin drivers with the socket empty and
   shows all 40 pins. Dirt in the socket shows up as shorted pins.
 

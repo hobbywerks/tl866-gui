@@ -183,30 +183,30 @@ GALs use the **Fuses** tab: the fuse map is shown as JEDEC text with its checksu
   chip then fails, often in just one section, and some types can't be tested at all. If a
   standard-TTL part fails, test the LS, ALS, HCT or HC version before deciding the chip is bad.
 * **Extra logic tests:** the app adds tests for 31 logic chip types that minipro's list doesn't
-  have. *Help ›* [*Extra logic tests and DRAM quick checks*](docs/EXTRA-LOGIC-TESTS.md) lists
-  them, with which ones have passed on a real chip. Tests not yet checked on a real chip are shown in the app as *(untested)* (search for
-  "untested" to list them); a FAIL on one of those may be the test's fault, so please report it,
-  and a PASS on a known-good chip too.
-* **Missing a logic chip?** Suggest it on the project's Issues page, with the part number and a
-  link to its datasheet. New tests are added as *(untested)* until a real chip has passed them.
+  have. They're listed under *Help ›* [*Extra chip tests*](docs/EXTRA-LOGIC-TESTS.md#logic-ics).
+* **Missing a chip?** Suggest it on the project's Issues page, with the part number and a link to
+  its datasheet. New tests are added as *(untested)* until a real chip has passed them.
 * **RAM test** works for static RAM: 6116/2016, 6264/5564, 62128, 62256/61256/43256, 628128 and
-  628512, and for these 1-bit and 4-bit types, which the app adds: 2114/2148/6514, 2147/6147,
-  2167/6167, 2168/6168 and 5101. Select the RAM and press **Test**. It checks every address and data line at 5 V logic
-  levels (never the programming voltage) and names a bad line, e.g. "A7 (chip pin 1) looks stuck
-  or not connected", marking it on the socket drawing. The added types are marked *(untested)* until
-  one has passed on a real chip. The older and faster ones (2114, 2147, 2148, 2167, 2168) draw a lot
-  of current, which can pull the programmer's 5 V supply down, so a good one may fail.
-* **DRAM quick check** for the 2118, 4164, TMS4532/MSM3732, 4416, 41256, 4464/41464, 44256/514256 and
-  411000/511000 (also found by makers' part numbers such as TMS4164, HM50464, KM44C256 or MB81C1000). minipro has no DRAM, so the app adds these entries. **Test**
-  checks every address and data line at 5 V logic levels, using a few cells, and names a bad line
-  as the RAM test does. It isn't a full memory test: the programmer is far too slow for DRAM
-  timing, so the check writes each cell and reads it straight back, within the time a DRAM cell
-  holds its data at room temperature. The 4164 and 41256 checks have passed on real chips; the
-  others are marked *(untested)* until one has. They're listed, with their sizes
-  and some of the systems they're found in, under *Help ›*
-  [*Extra logic tests and DRAM quick checks*](docs/EXTRA-LOGIC-TESTS.md#dram-quick-checks), and the
-  chip list shows them under Logic IC as well as RAM/NVRAM. The 4116 and other DRAMs that need
-  +12 V and −5 V can't be tested.
+  628512, and for the 1-bit and 4-bit types the app adds: 2114/2148/6514, 2147/6147, 2167/6167,
+  2168/6168 and 5101. Select the RAM and press **Test**. It checks every address and data line at
+  5 V logic levels (never the programming voltage) and names a bad line, e.g. "A7 (chip pin 1)
+  looks stuck or not connected", marking it on the socket drawing. The older and faster types
+  (2114, 2147, 2148, 2167, 2168) draw a lot of current, which can pull the programmer's 5 V supply
+  down, so a good one may fail. The added types are listed under *Help ›*
+  [*Extra chip tests*](docs/EXTRA-LOGIC-TESTS.md#1-bit-and-4-bit-static-rams).
+* **DRAM quick check** for the 2118, 4164, TMS4532/MSM3732, 4416, 41256, 4464/41464, 44256/514256
+  and 411000/511000 (also found by makers' part numbers such as TMS4164, HM50464, KM44C256 or
+  MB81C1000). minipro has no DRAM, so the app adds these entries. **Test** checks every address and
+  data line at 5 V logic levels, using a few cells, and names a bad line as the RAM test does. It
+  isn't a full memory test: the programmer is far too slow for DRAM timing, so the check writes
+  each cell and reads it straight back, within the time a DRAM cell holds its data at room
+  temperature. The chip list shows these under Logic IC as well as RAM/NVRAM. The 4116 and other
+  DRAMs that need +12 V and −5 V can't be tested. They're listed, with their sizes and some of the
+  systems they're found in, under *Help ›* [*Extra chip tests*](docs/EXTRA-LOGIC-TESTS.md#dram-quick-checks).
+* **Untested tests:** a test that hasn't passed on a real chip yet is shown in the app as
+  *(untested)* (search for "untested" to list them). A FAIL on one of those may be the test's
+  fault, so please report it, and a PASS on a known-good chip too. *Help ›*
+  [*Extra chip tests*](docs/EXTRA-LOGIC-TESTS.md) shows which have passed.
 * **Tools › Hardware self-test** checks the programmer's own pin drivers with the socket empty and
   shows all 40 pins. Dirt in the socket shows up as shorted pins.
 

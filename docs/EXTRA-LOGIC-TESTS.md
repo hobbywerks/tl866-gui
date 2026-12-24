@@ -1,10 +1,20 @@
-# Extra logic tests and DRAM quick checks
+# Extra chip tests
 
-TL866 Programmer adds tests for 31 logic chip types that minipro's own list doesn't have. All 31 have passed on a real chip. It also adds a quick check for 14 DRAM part numbers (below), and a test for 10 small static RAMs, 1 bit or 4 bits wide.
+TL866 Programmer adds tests for chips that minipro's own lists don't have. They run like minipro's logic tests, at 5 V logic levels, and never use the programming voltage.
+
+| Group | Chips | Passed on a real chip |
+|---|---|---|
+| [Logic ICs](#logic-ics) (74 and 4000 series) | 31 | 31 |
+| [DRAM quick checks](#dram-quick-checks) | 14 | 2 |
+| [1-bit and 4-bit static RAMs](#1-bit-and-4-bit-static-rams) | 10 | 0 |
+
+A test that hasn't passed on a real chip yet is shown in the app as *(untested)*. A FAIL on one of those may be the test's fault, so please report it on the [Issues page](https://github.com/hobbywerks/tl866-gui/issues), and a PASS on a known-good chip too. To suggest a new chip, give its part number and a link to its datasheet.
+
+## Logic ICs
+
+Tests for 31 logic chip types. All 31 have passed on a real chip.
 
 Each test is for the part number, so it covers every maker and 5 V family of that part (e.g. 74LS169 and 74HC169, or CD4094BE and HEF4094BP), as minipro's own tests do.
-
-A FAIL on an untested chip may be the test's fault, so please report it on the [Issues page](https://github.com/hobbywerks/tl866-gui/issues), and a PASS on a known-good chip too. To suggest a new chip, give its part number and a link to its datasheet.
 
 | Chip | Description | Package | Test steps | Status |
 |---|---|---|---|---|
@@ -42,7 +52,9 @@ A FAIL on an untested chip may be the test's fault, so please report it on the [
 
 ## DRAM quick checks
 
-minipro's list has no DRAM, so the app adds these chips. The check runs as a logic test at 5 V logic levels: it writes a few cells for each address and data line and reads each one straight back. The programmer is far too slow for DRAM timing, so it relies on the cells holding their data for that moment, which they do at room temperature. It finds dead chips and bad address lines, data lines and decoders, but it isn't a full memory test. 2 have passed on a real chip; the other 12 are shown in the app as *(untested)*.
+Quick checks for 14 DRAM part numbers. 2 have passed on a real chip; the other 12 are untested.
+
+minipro's list has no DRAM. The check writes a few cells for each address and data line and reads each one straight back. The programmer is far too slow for DRAM timing, so it relies on the cells holding their data for that moment, which they do at room temperature. It finds dead chips and bad address lines, data lines and decoders, but it isn't a full memory test.
 
 The 4464 and 41464, the 44256 and 514256, and the 411000 and 511000 are the same chip under different makers' numbers, and each pair shares one test. Makers' part numbers such as TMS4164, HM50464, KM44C256 or MB81C1000 find these entries too. The TMS4532 and MSM3732 are 64K chips sold as 32K with one good half, so pick the entry that matches the marking: the last digit of a TMS4532 (3 or 4), or the letter of an MSM3732 (L or H). The 4116 and other DRAMs that need +12 V and −5 V can't be tested.
 
@@ -65,9 +77,11 @@ The 4464 and 41464, the 44256 and 514256, and the 411000 and 511000 are the same
 
 ## 1-bit and 4-bit static RAMs
 
-minipro's RAM list has only 8-bit chips, so the app adds these. The test checks every address and data line, as the test for the larger static RAMs does. None has been checked on a real chip yet, so they're shown in the app as *(untested)*.
+Tests for 10 static RAM part numbers. None has passed on a real chip yet.
 
-The older and faster types draw a lot of current, which can pull the programmer's 5 V supply down, so a good 2114, 2147, 2148, 2167 or 2168 may fail. A PASS is still a PASS. The 5101 and other CMOS types draw much less. Testing overwrites the chip's contents.
+minipro's RAM list has only 8-bit chips. The test checks every address and data line, as the test for the larger static RAMs does. Testing overwrites the chip's contents.
+
+The older and faster types draw a lot of current, which can pull the programmer's 5 V supply down, so a good 2114, 2147, 2148, 2167 or 2168 may fail. A PASS is still a PASS. The 5101 and other CMOS types draw much less.
 
 | Chip | Organization | Size | Package | Test steps | Also covers | Status |
 |---|---|---|---|---|---|---|

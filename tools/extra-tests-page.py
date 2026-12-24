@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Writes docs/EXTRA-LOGIC-TESTS.md: the table of the app's extra logic tests, tested and untested,
+"""Writes docs/EXTRA-LOGIC-TESTS.md (shown as "Extra chip tests"): a summary, then the app's extra logic tests, tested and untested,
 in part-number order (74 series, then 4000 series), then the DRAM quick checks (dramtest.py) and the
 1-bit and 4-bit static RAMs (ramtest.py). tools/mark-tested.sh runs it after marking.
 Run by hand:  python3 tools/extra-tests-page.py"""
@@ -87,26 +87,42 @@ srams.sort(key=lambda r: (int(r[3][3:]), int(r[0])))
 def tested_text(rows, what):
     n = sum(r[-1] == "Tested" for r in rows)
     if n == 0:
-        return "None has been checked on a real chip yet, so they're shown in the app as *(untested)*."
+        return "None has passed on a real chip yet."
     if n == len(rows):
         return f"All {n} have passed on a real chip."
-    return (f"{n} have passed on a real chip; the other {len(rows) - n} "
-            f"{'is' if len(rows) - n == 1 else 'are'} shown in the app as *(untested)*.")
+    return f"{n} have passed on a real chip; the other {len(rows) - n} {'is' if len(rows) - n == 1 else 'are'} untested."
 
 
 n_tested = sum(r[4] == "Tested" for r in rows)
+
+
+def count_tested(group):
+    return sum(r[-1] == "Tested" for r in group)
+
+
 lines = [
-    "# Extra logic tests and DRAM quick checks",
+    "# Extra chip tests",
     "",
-    f"TL866 Programmer adds tests for {len(rows)} logic chip types that minipro's own list doesn't have. "
-    + tested_text(rows, "logic") + f" It also adds a quick check for {len(drams)} DRAM part numbers (below), and a test for {len(srams)} small static RAMs, 1 bit or 4 bits wide.",
+    "TL866 Programmer adds tests for chips that minipro's own lists don't have. They run like "
+    "minipro's logic tests, at 5 V logic levels, and never use the programming voltage.",
+    "",
+    "| Group | Chips | Passed on a real chip |",
+    "|---|---|---|",
+    f"| [Logic ICs](#logic-ics) (74 and 4000 series) | {len(rows)} | {n_tested} |",
+    f"| [DRAM quick checks](#dram-quick-checks) | {len(drams)} | {count_tested(drams)} |",
+    f"| [1-bit and 4-bit static RAMs](#1-bit-and-4-bit-static-rams) | {len(srams)} | {count_tested(srams)} |",
+    "",
+    "A test that hasn't passed on a real chip yet is shown in the app as *(untested)*. A FAIL on one "
+    "of those may be the test's fault, so please report it on the "
+    "[Issues page](https://github.com/hobbywerks/tl866-gui/issues), and a PASS on a known-good chip too. "
+    "To suggest a new chip, give its part number and a link to its datasheet.",
+    "",
+    "## Logic ICs",
+    "",
+    f"Tests for {len(rows)} logic chip types. " + tested_text(rows, "logic"),
     "",
     "Each test is for the part number, so it covers every maker and 5 V family of that part "
     "(e.g. 74LS169 and 74HC169, or CD4094BE and HEF4094BP), as minipro's own tests do.",
-    "",
-    "A FAIL on an untested chip may be the test's fault, so please report it on the "
-    "[Issues page](https://github.com/hobbywerks/tl866-gui/issues), and a PASS on a known-good chip too. "
-    "To suggest a new chip, give its part number and a link to its datasheet.",
     "",
     "| Chip | Description | Package | Test steps | Status |",
     "|---|---|---|---|---|",
@@ -116,11 +132,12 @@ lines += [
     "",
     "## DRAM quick checks",
     "",
-    "minipro's list has no DRAM, so the app adds these chips. The check runs as a logic test at 5 V "
-    "logic levels: it writes a few cells for each address and data line and reads each one straight "
-    "back. The programmer is far too slow for DRAM timing, so it relies on the cells holding their "
-    "data for that moment, which they do at room temperature. It finds dead chips and bad address "
-    "lines, data lines and decoders, but it isn't a full memory test. " + tested_text(drams, "dram"),
+    f"Quick checks for {len(drams)} DRAM part numbers. " + tested_text(drams, "dram"),
+    "",
+    "minipro's list has no DRAM. The check writes a few cells for each address and data line and "
+    "reads each one straight back. The programmer is far too slow for DRAM timing, so it relies on the "
+    "cells holding their data for that moment, which they do at room temperature. It finds dead chips "
+    "and bad address lines, data lines and decoders, but it isn't a full memory test.",
     "",
     "The 4464 and 41464, the 44256 and 514256, and the 411000 and 511000 are the same chip under "
     "different makers' numbers, and each pair shares one test. Makers' part numbers such as TMS4164, "
@@ -137,12 +154,14 @@ lines += [
     "",
     "## 1-bit and 4-bit static RAMs",
     "",
-    "minipro's RAM list has only 8-bit chips, so the app adds these. The test checks every address and "
-    "data line, as the test for the larger static RAMs does. " + tested_text(srams, "sram"),
+    f"Tests for {len(srams)} static RAM part numbers. " + tested_text(srams, "sram"),
+    "",
+    "minipro's RAM list has only 8-bit chips. The test checks every address and data line, as the "
+    "test for the larger static RAMs does. Testing overwrites the chip's contents.",
     "",
     "The older and faster types draw a lot of current, which can pull the programmer's 5 V supply down, "
     "so a good 2114, 2147, 2148, 2167 or 2168 may fail. A PASS is still a PASS. The 5101 and other "
-    "CMOS types draw much less. Testing overwrites the chip's contents.",
+    "CMOS types draw much less.",
     "",
     "| Chip | Organization | Size | Package | Test steps | Also covers | Status |",
     "|---|---|---|---|---|---|---|",

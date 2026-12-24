@@ -190,11 +190,14 @@ GALs use the **Fuses** tab: the fuse map is shown as JEDEC text with its checksu
 * **Missing a logic chip?** Suggest it on the project's Issues page, with the part number and a
   link to its datasheet. New tests are added as *(untested)* until a real chip has passed them.
 * **RAM test** works for static RAM: 6116/2016, 6264/5564, 62128, 62256/61256/43256, 628128 and
-  628512. Select the RAM and press **Test**. It checks every address and data line at 5 V logic
+  628512, and for these 1-bit and 4-bit types, which the app adds: 2114/2148/6514, 2147/6147,
+  2167/6167, 2168/6168 and 5101. Select the RAM and press **Test**. It checks every address and data line at 5 V logic
   levels (never the programming voltage) and names a bad line, e.g. "A7 (chip pin 1) looks stuck
-  or not connected", marking it on the socket drawing.
-* **DRAM quick check** for the 4164, 41256, 4464/41464, 44256/514256 and 411000/511000 (also
-  found by makers' part numbers such as TMS4164, HM50464, KM44C256 or MB81C1000). minipro has no DRAM, so the app adds these entries. **Test**
+  or not connected", marking it on the socket drawing. The added types are marked *(untested)* until
+  one has passed on a real chip. The older and faster ones (2114, 2147, 2148, 2167, 2168) draw a lot
+  of current, which can pull the programmer's 5 V supply down, so a good one may fail.
+* **DRAM quick check** for the 2118, 4164, TMS4532/MSM3732, 4416, 41256, 4464/41464, 44256/514256 and
+  411000/511000 (also found by makers' part numbers such as TMS4164, HM50464, KM44C256 or MB81C1000). minipro has no DRAM, so the app adds these entries. **Test**
   checks every address and data line at 5 V logic levels, using a few cells, and names a bad line
   as the RAM test does. It isn't a full memory test: the programmer is far too slow for DRAM
   timing, so the check writes each cell and reads it straight back, within the time a DRAM cell

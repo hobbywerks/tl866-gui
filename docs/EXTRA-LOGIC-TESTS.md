@@ -1,6 +1,6 @@
 # Extra logic tests and DRAM quick checks
 
-TL866 Programmer adds tests for 31 logic chip types that minipro's own list doesn't have. All 31 have passed on a real chip. It also adds a quick check for 8 DRAM part numbers (below).
+TL866 Programmer adds tests for 31 logic chip types that minipro's own list doesn't have. All 31 have passed on a real chip. It also adds a quick check for 14 DRAM part numbers (below), and a test for 10 small static RAMs, 1 bit or 4 bits wide.
 
 Each test is for the part number, so it covers every maker and 5 V family of that part (e.g. 74LS169 and 74HC169, or CD4094BE and HEF4094BP), as minipro's own tests do.
 
@@ -42,17 +42,42 @@ A FAIL on an untested chip may be the test's fault, so please report it on the [
 
 ## DRAM quick checks
 
-minipro's list has no DRAM, so the app adds these chips. The check runs as a logic test at 5 V logic levels: it writes a few cells for each address and data line and reads each one straight back. The programmer is far too slow for DRAM timing, so it relies on the cells holding their data for that moment, which they do at room temperature. It finds dead chips and bad address lines, data lines and decoders, but it isn't a full memory test. 2 have passed on a real chip; the other 6 are shown in the app as *(untested)*.
+minipro's list has no DRAM, so the app adds these chips. The check runs as a logic test at 5 V logic levels: it writes a few cells for each address and data line and reads each one straight back. The programmer is far too slow for DRAM timing, so it relies on the cells holding their data for that moment, which they do at room temperature. It finds dead chips and bad address lines, data lines and decoders, but it isn't a full memory test. 2 have passed on a real chip; the other 12 are shown in the app as *(untested)*.
 
-The 4464 and 41464, the 44256 and 514256, and the 411000 and 511000 are the same chip under different makers' numbers, and each pair shares one test. Makers' part numbers such as TMS4164, HM50464, KM44C256 or MB81C1000 find these entries too. The 4116 and other DRAMs that need +12 V and −5 V can't be tested.
+The 4464 and 41464, the 44256 and 514256, and the 411000 and 511000 are the same chip under different makers' numbers, and each pair shares one test. Makers' part numbers such as TMS4164, HM50464, KM44C256 or MB81C1000 find these entries too. The TMS4532 and MSM3732 are 64K chips sold as 32K with one good half, so pick the entry that matches the marking: the last digit of a TMS4532 (3 or 4), or the letter of an MSM3732 (L or H). The 4116 and other DRAMs that need +12 V and −5 V can't be tested.
 
-| Chip | Organisation | Size | Package | Test steps | Found in (examples) | Status |
+| Chip | Organization | Size | Package | Test steps | Found in (examples) | Status |
 |---|---|---|---|---|---|---|
+| 2118 | 16K × 1 | 16 Kbit (2 KB) | DIP16 | 382 |  | Untested |
+| MSM3732H | 32K × 1 | 32 Kbit (4 KB) | DIP16 | 408 | ZX Spectrum 48K (upper 32 KB) | Untested |
+| MSM3732L | 32K × 1 | 32 Kbit (4 KB) | DIP16 | 408 | ZX Spectrum 48K (upper 32 KB) | Untested |
 | 4164 | 64K × 1 | 64 Kbit (8 KB) | DIP16 | 434 | Commodore 64 (early boards), Apple IIe, IBM PC, Atari 800XL, Amstrad CPC 464, TRS-80 Color Computer 2 | Tested |
+| TMS4532-3 | 32K × 1 | 32 Kbit (4 KB) | DIP16 | 408 | ZX Spectrum 48K (upper 32 KB) | Untested |
+| TMS4532-4 | 32K × 1 | 32 Kbit (4 KB) | DIP16 | 408 | ZX Spectrum 48K (upper 32 KB) | Untested |
 | 41256 | 256K × 1 | 256 Kbit (32 KB) | DIP16 | 486 | IBM PC/XT (256–640 KB boards), Atari 520ST and 1040ST, Macintosh 512K | Tested |
+| 4416 | 16K × 4 | 64 Kbit (8 KB) | DIP18 | 382 | Commodore 16, Commodore 128 (80-column video memory) | Untested |
 | 4464 | 64K × 4 | 256 Kbit (32 KB) | DIP18 | 434 | Commodore 64C (later boards: two 64K × 4 chips instead of eight 4164s) | Untested |
 | 41464 | 64K × 4 | 256 Kbit (32 KB) | DIP18 | 434 | Commodore 64C (later boards: two 64K × 4 chips instead of eight 4164s) | Untested |
 | 411000 | 1M × 1 | 1 Mbit (128 KB) | DIP18 | 538 | 286 and 386 PC motherboards and memory cards | Untested |
 | 511000 | 1M × 1 | 1 Mbit (128 KB) | DIP18 | 538 | 286 and 386 PC motherboards and memory cards | Untested |
 | 44256 | 256K × 4 | 1 Mbit (128 KB) | DIP20 | 486 | VGA cards, 286 and 386 PC motherboards | Untested |
 | 514256 | 256K × 4 | 1 Mbit (128 KB) | DIP20 | 486 | VGA cards, 286 and 386 PC motherboards | Untested |
+
+## 1-bit and 4-bit static RAMs
+
+minipro's RAM list has only 8-bit chips, so the app adds these. The test checks every address and data line, as the test for the larger static RAMs does. None has been checked on a real chip yet, so they're shown in the app as *(untested)*.
+
+The older and faster types draw a lot of current, which can pull the programmer's 5 V supply down, so a good 2114, 2147, 2148, 2167 or 2168 may fail. A PASS is still a PASS. The 5101 and other CMOS types draw much less. Testing overwrites the chip's contents.
+
+| Chip | Organization | Size | Package | Test steps | Also covers | Status |
+|---|---|---|---|---|---|---|
+| 2114 | 1K × 4 | 512 bytes | DIP18 | 154 | 9114, 5114, TMS4045 | Untested |
+| 2147 | 4K × 1 | 512 bytes | DIP18 | 450 |  | Untested |
+| 2148 | 1K × 4 | 512 bytes | DIP18 | 154 | 2149, 6148 | Untested |
+| 6147 | 4K × 1 | 512 bytes | DIP18 | 450 |  | Untested |
+| 6514 | 1K × 4 | 512 bytes | DIP18 | 154 | (address latched by chip select) | Untested |
+| 2167 | 16K × 1 | 2 KB | DIP20 | 514 |  | Untested |
+| 2168 | 4K × 4 | 2 KB | DIP20 | 170 |  | Untested |
+| 6167 | 16K × 1 | 2 KB | DIP20 | 514 |  | Untested |
+| 6168 | 4K × 4 | 2 KB | DIP20 | 170 |  | Untested |
+| 5101 | 256 × 4 | 128 bytes | DIP22 | 138 | CDP1822 | Untested |

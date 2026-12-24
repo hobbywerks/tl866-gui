@@ -308,6 +308,12 @@ class ChipListDialog(QDialog):
                                    f"DRAM). Its quick check runs as a logic test, {d.dram}:")
             self.raw.setPlainText(dramtest.ic_xml(d.dram))
             return
+        if getattr(d, "sram", ""):    # 2114, 2147, 5101 ...: not in minipro's list
+            from . import ramtest
+            self.raw_label.setText(f"<b>{d.name}</b>: added by this app (minipro's TL866A/CS list has no "
+                                   f"1-bit or 4-bit static RAM). It runs as a logic test, {d.sram}:")
+            self.raw.setPlainText(ramtest.ic_xml(d.sram))
+            return
         block, path = self.xml.entry(d)
         where = " (extra tests shipped with this app)" if d.source == "app" else ""
         self.raw_label.setText(f"<b>{d.name}</b>: its entry in {os.path.basename(path)}{where}")

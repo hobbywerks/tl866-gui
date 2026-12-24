@@ -17,10 +17,15 @@ for block, name in re.findall(r'(      <ic name="([^"]+)".*?</ic>)', src, re.S):
     print(block); n += 1
 # DRAM quick checks: a name may be the test's (DRAM4164-TEST) or a part it covers (4164)
 sys.path.insert(0, f"{d}/..")
-from tl866gui import dramtest
+from tl866gui import dramtest, ramtest
 for name, c in dramtest.CHIPS.items():
     if name in dramtest.UNTESTED or (want and name not in want and not want & set(c["parts"])):
         continue
     print("\n".join("      " + l for l in dramtest.ic_xml(name).splitlines())); n += 1
+# 1-bit and 4-bit static RAMs (built in tl866gui/ramtest.py) that have passed
+for name, c in ramtest.NARROW.items():
+    if name in ramtest.UNTESTED or (want and name not in want and not want & set(c["parts"])):
+        continue
+    print("\n".join("      " + l for l in ramtest.ic_xml(name).splitlines())); n += 1
 print(f"{n} test(s) exported", file=sys.stderr)
 PY

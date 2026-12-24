@@ -8,6 +8,14 @@ lines are covered by the walking 0x55/0xAA and per-bit patterns.
 Contention is avoided: pins are changed one at a time by the tester, so writes use
 three steps (set address/data with /WE high, pull /WE low, release /WE) and an idle
 step with /OE and /CS high separates reading from driving the data pins again.
+
+The 1-bit and 4-bit chips (NARROW) aren't in minipro's chip list, so the app adds entries for them.
+They have no /OE, so a chip selected with /WE high drives its data pins. Their writes therefore
+pull /WE low first and then pulse /CS, and data is driven only while /CS is high or /WE is low.
+/CS is always high while the address changes, which parts that latch the address on the falling
+edge of /CS (such as the HM-6514) need. The values are the addresses' numbers in the list (0 to 14):
+all different, so two addresses that fall on the same cell show up. A 1-bit chip gets them one bit
+at a time, in four passes.
 """
 from __future__ import annotations
 
@@ -52,8 +60,66 @@ CHIPS = {
         "cs": 22, "oe": 24, "we": 29, "gnd": 16, "vcc": 32,
     },
 }
+# 1-bit and 4-bit static RAMs: not in minipro's list, and not checked on a real chip until
+# removed from UNTESTED. "data" pins are shared; "din"/"dout" are separate. "parts" must match the
+# digits of the part number completely, "match" is a pattern. "thirsty" parts draw enough current
+# to pull the programmer's 5 V supply down.
+NARROW = {
+    "SRAM2114-TEST": {          # 1K x 4, 18-pin
+        "parts": ["2114", "9114", "5114", "6514", "2148", "2149", "6148"], "match": r"TMS40L?45",
+        "pins": 18, "addr": [5, 6, 7, 4, 3, 2, 1, 17, 16, 15],
+        "data": [14, 13, 12, 11], "cs": 8, "we": 10, "gnd": 9, "vcc": 18, "thirsty": True,
+    },
+    "SRAM2147-TEST": {          # 4K x 1, 18-pin
+        "parts": ["2147", "6147"],
+        "pins": 18, "addr": [1, 2, 3, 4, 5, 6, 12, 13, 14, 15, 16, 17],
+        "din": [11], "dout": [7], "cs": 10, "we": 8, "gnd": 9, "vcc": 18, "thirsty": True,
+    },
+    "SRAM2167-TEST": {          # 16K x 1, 20-pin
+        "parts": ["2167", "6167"],
+        "pins": 20, "addr": [1, 2, 3, 4, 5, 6, 7, 13, 14, 15, 16, 17, 18, 19],
+        "din": [12], "dout": [8], "cs": 11, "we": 9, "gnd": 10, "vcc": 20, "thirsty": True,
+    },
+    "SRAM2168-TEST": {          # 4K x 4, 20-pin
+        "parts": ["2168", "6168"],
+        "pins": 20, "addr": [1, 2, 3, 4, 5, 6, 7, 8, 16, 17, 18, 19],
+        "data": [12, 13, 14, 15], "cs": 9, "we": 11, "gnd": 10, "vcc": 20, "thirsty": True,
+    },
+    "SRAM5101-TEST": {          # 256 x 4 CMOS, 22-pin: CE2 (17) high, output disable (18) low
+        "parts": ["5101", "1822"],
+        "pins": 22, "addr": [4, 3, 2, 1, 21, 5, 6, 7],
+        "din": [9, 11, 13, 15], "dout": [10, 12, 14, 16],
+        "cs": 19, "we": 20, "gnd": 8, "vcc": 22, "high": [17], "low": [18],
+    },
+}
+CHIPS.update(NARROW)
+UNTESTED = {"SRAM2114-TEST", "SRAM2147-TEST", "SRAM2167-TEST", "SRAM2168-TEST", "SRAM5101-TEST"}
+
+# Picker entries for them: base name -> (test, pins, organisation, size in bytes)
+DEVICES = {
+    "2114": ("SRAM2114-TEST", 18, "1K × 4", 512),
+    "2147": ("SRAM2147-TEST", 18, "4K × 1", 512),
+    "2148": ("SRAM2114-TEST", 18, "1K × 4", 512),
+    "2167": ("SRAM2167-TEST", 20, "16K × 1", 2048),
+    "2168": ("SRAM2168-TEST", 20, "4K × 4", 2048),
+    "5101": ("SRAM5101-TEST", 22, "256 × 4", 128),
+    "6147": ("SRAM2147-TEST", 18, "4K × 1", 512),
+    "6167": ("SRAM2167-TEST", 20, "16K × 1", 2048),
+    "6168": ("SRAM2168-TEST", 20, "4K × 4", 2048),
+    "6514": ("SRAM2114-TEST", 18, "1K × 4", 512),
+}
+MAKER = "Standard SRAM"
 # old name used in the first test run
 CHIPS["SRAM61256-TEST"] = CHIPS["SRAM62256-TEST"]
+
+
+def devices() -> list:
+    """Chip entries for the picker: minipro's TL866A/CS list has no 1-bit or 4-bit static RAM."""
+    from .db import Device
+    return [Device(name=f"{base}@DIP{pins}", base=base, package=f"DIP{pins}", maker=MAKER, type=4,
+                   code_size=size, pins=pins, untested=test in UNTESTED, sram=test,
+                   desc=f"{org} static RAM")
+            for base, (test, pins, org, size) in DEVICES.items()]
 
 
 def test_for(part: str) -> str | None:
@@ -62,6 +128,10 @@ def test_for(part: str) -> str | None:
     digits = re.sub(r"[^0-9]", " ", part.upper()).split()
     for name, c in CHIPS.items():
         if name == "SRAM61256-TEST":
+            continue
+        if name in NARROW:
+            if any(p in digits for p in c["parts"]) or ("match" in c and re.search(c["match"], part.upper())):
+                return name
             continue
         for p in c["parts"]:
             if any(d == p or (len(d) > len(p) and d.startswith(p)) for d in digits):
@@ -88,6 +158,126 @@ def _vec(c, addr=None, data=None, read=None, cs=1, oe=1, we=1):
     return " ".join(v)
 
 
+# ---- 1-bit and 4-bit chips ----------------------------------------------------
+def _narrow_vec(c, addr, data=None, read=None, cs=1, we=1):
+    v = ["X"] * c["pins"]
+    v[c["gnd"] - 1], v[c["vcc"] - 1] = "G", "V"
+    for i, p in enumerate(c["addr"]):
+        v[p - 1] = str((addr >> i) & 1)
+    for p in c.get("din", []):                  # separate data inputs are always driven
+        v[p - 1] = "0"
+    if data is not None:
+        for i, p in enumerate(c.get("din") or c["data"]):
+            v[p - 1] = str((data >> i) & 1)
+    if read is not None:
+        for i, p in enumerate(c.get("dout") or c["data"]):
+            v[p - 1] = "H" if (read >> i) & 1 else "L"
+    v[c["cs"] - 1], v[c["we"] - 1] = str(cs), str(we)
+    for p in c.get("high", []):
+        v[p - 1] = "1"
+    for p in c.get("low", []):
+        v[p - 1] = "0"
+    return " ".join(v)
+
+
+def _narrow_build(c):
+    """(vectors, meta): meta[i] is None, or (address index or None, shift, expected) for a read."""
+    pins = c.get("dout") or c["data"]
+    width, n = len(pins), len(c["addr"])
+    full = (1 << width) - 1
+    addrs = [0] + [1 << k for k in range(n)]
+    out, meta = [], []
+
+    def step(m=None, **kw):
+        out.append(_narrow_vec(c, **kw))
+        meta.append(m)
+
+    def write(a, d):                            # /WE goes low before /CS, and /CS rises before /WE
+        step(addr=a, data=d)
+        step(addr=a, data=d, we=0)
+        step(addr=a, data=d, we=0, cs=0)
+        step(addr=a, data=d, we=0)
+        step(addr=a, data=d)
+
+    def read(a, d, m):
+        step(addr=a)
+        step(m, addr=a, read=d, cs=0)
+        step(addr=a)
+
+    step(addr=0)
+    for shift in range(0, 4, width):
+        for i, a in enumerate(addrs):
+            write(a, (i >> shift) & full)
+        for i, a in enumerate(addrs):
+            d = (i >> shift) & full
+            read(a, d, (i, shift, d))
+    top = (1 << n) - 1                          # then every data line both ways at the top address
+    for d in ([0x5, 0xA, 0x1, 0x2, 0x4, 0x8, 0xF, 0x0] if width == 4 else [0, 1, 0, 1]):
+        write(top, d)
+        read(top, d, (None, 0, d))
+    step(addr=0)
+    return out, meta
+
+
+def _narrow_explain(c, rows) -> list[str]:
+    pins = c.get("dout") or c["data"]
+    names = [f"DO{b + 1}" if len(pins) > 1 else "DOUT" for b in range(len(pins))] if "dout" in c else \
+            [f"I/O{b + 1}" for b in range(len(pins))]
+    _out, meta = _narrow_build(c)
+    got, bad_bits, seen = {}, set(), [set() for _ in pins]
+    wrong = False
+    for r, m in enumerate(meta):
+        if m is None or r >= len(rows):
+            continue
+        idx, shift, want = m
+        val = want
+        for bit, p in enumerate(pins):
+            if rows[r][1][p - 1].endswith("-"):
+                val ^= 1 << bit
+                wrong = True
+                if idx is None:
+                    bad_bits.add(bit)
+            seen[bit].add((val >> bit) & 1)
+        if idx is not None:
+            got[idx] = got.get(idx, 0) | val << shift
+    if not wrong:
+        return []
+    stuck = [b for b in range(len(pins)) if len(seen[b]) == 1]
+    if len(stuck) == len(pins) > 1 or (len(pins) == 1 and stuck):
+        return ["no cell kept its data: check that the chip is the right way round and fully in "
+                "the socket, or the chip is dead"]
+    if stuck:                                   # a stuck data line makes every address look wrong
+        return [f"{names[b]} (pin {pins[b]}) always reads {min(seen[b])}: that data line looks stuck "
+                "or not connected" for b in stuck]
+    findings, lines = [], {}
+    for i, val in sorted(got.items()):
+        if val == i:
+            continue
+        if val <= len(c["addr"]):               # it holds the value written to another address
+            a, b = (0 if x == 0 else 1 << (x - 1) for x in (i, val))
+            pair = [k for k in range(len(c["addr"])) if ((a ^ b) >> k) & 1]
+            lines.setdefault(tuple(pair), (a, b))
+        else:
+            where = "address 0" if i == 0 else f"the A{i - 1} test address"
+            findings.append(f"{where}: wrote {i:X}, read {val:X} (hex)")
+    # lines that fall on address 0 and on each other move together; a line on its own is stuck
+    paired = {k for p in lines if len(p) > 1 for k in p}
+    for pair in sorted(lines):
+        if len(pair) == 1:
+            k = pair[0]
+            if k in paired:
+                continue
+            findings.append(f"A{k} (chip pin {c['addr'][k]}) looks stuck or not connected: two addresses "
+                            f"that differ only in A{k} turned out to be the same cell")
+        else:
+            findings.append(" and ".join(f"A{k} (chip pin {c['addr'][k]})" for k in pair) +
+                            " look shorted together or not connected")
+    if bad_bits:
+        findings.append("data lines with errors: " +
+                        ", ".join(f"{names[b]} (pin {pins[b]})" for b in sorted(bad_bits)))
+    return findings or ["some cells read back wrong: see the table"]
+
+
 def test_plan(c):
     """(address, value) pairs: address 0 plus one address per address line, then data-bit patterns."""
     n = len(c["addr"])
@@ -99,6 +289,8 @@ def test_plan(c):
 
 
 def vectors(c):
+    if "oe" not in c:
+        return _narrow_build(c)[0]
     plan, top, data_tests = test_plan(c)
     out = [_vec(c, 0)]                                    # power up, everything idle
     for a, d in plan:                                     # write the address-line pattern
@@ -111,6 +303,14 @@ def vectors(c):
                 _vec(c, top, data=d, cs=0), _vec(c, top), _vec(c, top, read=d, cs=0, oe=0)]
     out.append(_vec(c, 0))
     return out
+
+
+def ic_xml(name: str) -> str:
+    """One test as a logicic.xml <ic> entry (shown in the chip list)."""
+    c = CHIPS[name]
+    lines = [f'<ic name="{name}" type="5" voltage="5V" pins="{c["pins"]}">']
+    lines += [f'  <vector id="{i:03d}"> {v} </vector>' for i, v in enumerate(vectors(c))]
+    return "\n".join(lines + ["</ic>"])
 
 
 def logicic_xml() -> str:
@@ -130,6 +330,8 @@ def logicic_xml() -> str:
 def explain(name: str, pins_hdr: list[str], rows) -> list[str]:
     """Turn minipro's logic-test table into findings: which address/data lines are suspect."""
     c = CHIPS[name]
+    if name in NARROW:
+        return _narrow_explain(c, rows)
     plan, top, data_tests = test_plan(c)
     n_write = 1 + 3 * len(plan) + 1
     findings, bad_bits = [], set()

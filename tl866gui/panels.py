@@ -185,6 +185,16 @@ LOGIC_LEGEND = ("0/1 = level the programmer drives · L/H = level expected from 
                 "C = clock pulse · X = not used · G = ground · V = +5 V · red = the chip gave the wrong level")
 
 
+# Added to a FAIL for the static RAMs that draw a lot of current (ramtest "thirsty")
+THIRSTY_NOTE = ("The faster and older versions of this chip draw a lot of current, which can pull the "
+                "programmer's 5 V supply down, so a good one may fail.")
+
+
+def _thirsty(dev) -> bool:
+    from . import ramtest
+    return bool(ramtest.CHIPS.get(getattr(dev, "sram", ""), {}).get("thirsty"))
+
+
 class LogicResultDialog(QDialog):
     def __init__(self, dev, ok: bool, pins, rows, raw: str, parent=None, findings=None):
         super().__init__(parent)
@@ -200,7 +210,9 @@ class LogicResultDialog(QDialog):
                 summary += " It used a few cells, so it isn't a full memory test."
         else:
             summary = "" if ok else f"{errs} wrong output level(s). Bad pins: " + ", ".join(self._bad_pins(pins, rows))
-        if getattr(dev, "untested", False) and (dram or not ram):
+        if not ok and _thirsty(dev):
+            summary += "<br>" + THIRSTY_NOTE
+        if getattr(dev, "untested", False):
             summary += (("<br>" if summary else "") +
                         "<i>This test is new and hasn't been checked on a real chip yet. "
                         + ("If the chip is known to work, the test itself may be wrong." if not ok else

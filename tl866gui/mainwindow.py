@@ -478,7 +478,8 @@ class MainWindow(QMainWindow):
                     + (" This check is new and hasn't been confirmed on a real chip yet." if d.untested else ""))
         elif d.is_sram and ramtest.test_for(d.base):
             warn = ("<br><b>RAM chip:</b> use <b>Test</b>. It checks every address and data line at 5 V logic "
-                    "levels. (Reading and writing RAM through minipro isn't safe on the TL866A.)")
+                    "levels. (Reading and writing RAM through minipro isn't safe on the TL866A.)"
+                    + (" This test is new and hasn't been confirmed on a real chip yet." if d.untested else ""))
         elif d.is_sram:
             warn = ("<br><b>Battery-backed or unusual RAM:</b> there's no test for this part here (the test would "
                     "overwrite an NVRAM's contents), so this app can't test it.")
@@ -1413,8 +1414,8 @@ class MainWindow(QMainWindow):
             xml = os.path.join(DATA_DIR, "dram_tests.xml" if d.dram else "sram_tests.xml")
             open(xml, "w").write(mod.logicic_xml())
             self._ram_test = name
-            if d.dram and d.untested:
-                self.log(f"Note: the {d.base} quick check is new and hasn't been checked on a real chip yet.")
+            if d.untested:
+                self.log(f"Note: the {d.base} {'quick check' if d.dram else 'RAM test'} is new and hasn't been checked on a real chip yet.")
             what = "DRAM quick check" if d.dram else "RAM address and data line test"
             self._start(f"Testing {d.base} ({'DRAM' if d.dram else 'RAM'}, 5 V logic levels)…",
                         [Step(what, ["--logicic", xml, "-p", name, "-T"], allow_fail=True)],
@@ -1437,7 +1438,7 @@ class MainWindow(QMainWindow):
     def _ram_test_name(d):
         """The RAM test for a device: the DRAM quick check for the DRAMs this app adds, else the
         SRAM test that covers its part number (None if there's none)."""
-        return d.dram or ramtest.test_for(d.base)
+        return d.dram or d.sram or ramtest.test_for(d.base)
 
     def _logic_done(self, ok, steps):
         out = steps[0].output
@@ -1456,11 +1457,12 @@ class MainWindow(QMainWindow):
                         "FAIL: " + ("; ".join(findings) or "see the table")), "ok" if passed else "bad")
             for f in findings:
                 self.log("   " + f)
-            if self.dev.dram and self.dev.untested:
-                self.log(f"   The {self.dev.base} quick check is new. " + (
-                    "If this chip is known to be good, this PASS confirms the check: please report it on "
+            if self.dev.untested:
+                kind = "quick check" if self.dev.dram else "RAM test"
+                self.log(f"   The {self.dev.base} {kind} is new. " + (
+                    "If this chip is known to be good, this PASS confirms it: please report it on "
                     "the project's Issues page." if passed else
-                    "If this chip is known to work, the check itself may be wrong: please report it on "
+                    "If this chip is known to work, the test itself may be wrong: please report it on "
                     "the project's Issues page."))
         else:
             if self.dev.untested and not passed:

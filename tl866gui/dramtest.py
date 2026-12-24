@@ -1,5 +1,6 @@
-"""DRAM quick check (4164, 41256, 4464/41464, 44256/514256, 411000/511000) built from minipro's
-logic-IC tester, like the SRAM test in ramtest.py: 5 V logic levels only, never the programming voltage.
+"""DRAM quick check (2118, 4164, TMS4532/MSM3732, 4416, 41256, 4464/41464, 44256/514256,
+411000/511000) built from minipro's logic-IC tester, like the SRAM test in ramtest.py: 5 V logic
+levels only, never the programming voltage.
 
 The tester is slow: it sets one pin per USB message, so a step takes tens of milliseconds, far
 outside DRAM timing (a row may stay selected for about 10 µs, and every row needs a refresh within
@@ -23,11 +24,35 @@ import re
 # row bit and then a column bit). x1 parts have "din"/"dout"; x4 parts have "dq" and "oe".
 # "high" pins are held at logic 1 (pin 1 of a 4164 is unused, or /REFRESH on a few makes);
 # "low" pins at logic 0 (unused pins, and the 1M x 1's TF pin, which only acts above Vcc).
+# "cols" lists the address lines (by number) that carry a column bit, when not all of them do, and
+# "col0" is a column address bit held at 1 throughout (the TMS4532's good-half select).
+# "exact" part numbers must match completely, "match" is a pattern for the whole part number.
 CHIPS = {
     "DRAM4164-TEST": {          # 64K x 1, 16-pin
         "parts": ["4164", "4864", "4564", "3764"],
         "pins": 16, "addr": [5, 7, 6, 12, 11, 10, 13, 9],
         "din": 2, "dout": 14, "we": 3, "ras": 4, "cas": 15, "vcc": 8, "gnd": 16, "high": [1],
+    },
+    "DRAM2118-TEST": {          # 16K x 1, 16-pin, +5 V only (pin 1 is unused, or /RFSH on the MK4516)
+        "parts": ["2118", "8118", "4816"], "exact": True, "match": r"(MK|MCM)4516",
+        "pins": 16, "addr": [5, 7, 6, 12, 11, 10, 13],
+        "din": 2, "dout": 14, "we": 3, "ras": 4, "cas": 15, "vcc": 8, "gnd": 16, "high": [1],
+    },
+    # 32K x 1: a 64K chip sold with one good half, chosen by A7 (pin 9) in the column address
+    "DRAM4532L-TEST": {         # good half at column A7 = 0
+        "parts": [], "match": r"4532\D*\d*\D*3$|3732\W*L|3732\D*\d+\W*L$",
+        "pins": 16, "addr": [5, 7, 6, 12, 11, 10, 13, 9], "cols": [0, 1, 2, 3, 4, 5, 6],
+        "din": 2, "dout": 14, "we": 3, "ras": 4, "cas": 15, "vcc": 8, "gnd": 16, "high": [1],
+    },
+    "DRAM4532H-TEST": {         # good half at column A7 = 1
+        "parts": [], "match": r"4532\D*\d*\D*4$|3732\W*H|3732\D*\d+\W*H$",
+        "pins": 16, "addr": [5, 7, 6, 12, 11, 10, 13, 9], "cols": [0, 1, 2, 3, 4, 5, 6], "col0": 0x80,
+        "din": 2, "dout": 14, "we": 3, "ras": 4, "cas": 15, "vcc": 8, "gnd": 16, "high": [1],
+    },
+    "DRAM4416-TEST": {          # 16K x 4, 18-pin, pinned like the 4464; the column address is on A1-A6
+        "parts": ["4416", "81416", "48416"], "exact": True,
+        "pins": 18, "addr": [14, 13, 12, 11, 8, 7, 6, 10], "cols": [1, 2, 3, 4, 5, 6],
+        "dq": [2, 3, 15, 17], "oe": 1, "we": 4, "ras": 5, "cas": 16, "vcc": 9, "gnd": 18,
     },
     "DRAM41256-TEST": {         # 256K x 1, 16-pin, A8 on pin 1
         "parts": ["41256", "50256", "81256", "4256"],
@@ -56,6 +81,12 @@ INIT_CYCLES = 8          # /RAS cycles a DRAM needs after power-up before it's u
 # Picker entries: base name -> (test, pins, organisation, size in bytes). The 4464 and 41464 are
 # the same 64K x 4 chip under different makers' numbers.
 DEVICES = {
+    "2118": ("DRAM2118-TEST", 16, "16K × 1", 2 * 1024),
+    "TMS4532-3": ("DRAM4532L-TEST", 16, "32K × 1", 4 * 1024),
+    "TMS4532-4": ("DRAM4532H-TEST", 16, "32K × 1", 4 * 1024),
+    "MSM3732L": ("DRAM4532L-TEST", 16, "32K × 1", 4 * 1024),
+    "MSM3732H": ("DRAM4532H-TEST", 16, "32K × 1", 4 * 1024),
+    "4416": ("DRAM4416-TEST", 18, "16K × 4", 8 * 1024),
     "4164": ("DRAM4164-TEST", 16, "64K × 1", 8 * 1024),
     "41256": ("DRAM41256-TEST", 16, "256K × 1", 32 * 1024),
     "4464": ("DRAM4464-TEST", 18, "64K × 4", 32 * 1024),
@@ -67,7 +98,8 @@ DEVICES = {
 }
 MAKER = "DRAM quick check"
 # Tests not yet passed by a real, known-good chip. Remove a name once one passes.
-UNTESTED = {"DRAM4464-TEST", "DRAM44256-TEST", "DRAM411000-TEST"}
+UNTESTED = {"DRAM2118-TEST", "DRAM4532L-TEST", "DRAM4532H-TEST", "DRAM4416-TEST", "DRAM4464-TEST",
+            "DRAM44256-TEST", "DRAM411000-TEST"}
 
 
 def devices() -> list:
@@ -91,9 +123,15 @@ def test_for(part: str) -> str | None:
     """Which test covers a part number such as TMS4164-15 or HM50464P."""
     up = part.upper()
     digits = re.sub(r"[^0-9]", " ", up).split()
+    whole = up.split("@")[0].strip()
     for name, c in CHIPS.items():
+        if "match" in c and re.search(rf"(?<![0-9])(?:{c['match']})", whole):
+            return name
         for p in c["parts"]:
-            if p.isdigit():
+            if c.get("exact"):
+                if p in digits:
+                    return name
+            elif p.isdigit():
                 if any(d == p or (len(d) > len(p) and d.startswith(p)) for d in digits):
                     return name
             elif re.search(rf"(?<![0-9]){p}", up):       # KM44C256, MB81C1000: a letter in the number
@@ -114,6 +152,8 @@ def test_plan(c):
     plan = []
     for k in range(n):
         for kind in ("row", "col"):
+            if kind == "col" and k not in c.get("cols", range(n)):
+                continue
             a = pats[(2 * k + (kind == "col")) % len(pats)] & full
             plan.append((kind, k, a, a ^ full))
     return plan
@@ -179,11 +219,12 @@ def build(c):
     for _ in range(INIT_CYCLES):
         b.step(ras=0)
         b.step(ras=1)
+    c0 = c.get("col0", 0)
     for kind, k, a, v in test_plan(c):
-        other = (1 << k, 0) if kind == "row" else (0, 1 << k)
-        b.write(0, 0, a)
+        other = (1 << k, c0) if kind == "row" else (0, c0 | 1 << k)
+        b.write(0, c0, a)
         b.write(*other, v)
-        b.read(0, 0, a, (kind, k, "base", a))
+        b.read(0, c0, a, (kind, k, "base", a))
         b.read(*other, v, (kind, k, "other", v))
     b.step()
     return b.out, b.meta
@@ -204,6 +245,17 @@ def logicic_xml() -> str:
 
 def explain(name: str, pins_hdr: list[str], rows) -> list[str]:
     """Turn minipro's logic-test table into findings: which address or data lines are suspect."""
+    findings = _explain(name, rows)
+    if name.startswith("DRAM4532"):
+        this, other = ("TMS4532-3 and MSM3732L", "TMS4532-4 and MSM3732H")
+        if name == "DRAM4532H-TEST":
+            this, other = other, this
+        findings.append(f"Check the marking: this test is only for the {this}. The {other} have the other "
+                        "half good, so they fail it")
+    return findings
+
+
+def _explain(name: str, rows) -> list[str]:
     c = CHIPS[name]
     _vecs, meta = build(c)
     data_pins = c.get("dq") or [c["dout"]]

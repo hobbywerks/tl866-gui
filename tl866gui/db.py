@@ -89,6 +89,12 @@ class Device:
         return self.config.lower().startswith("pic")
 
     @property
+    def has_encryption_table(self) -> bool:
+        """87C51/87C52 family (protocol 0x85): minipro's 64-byte "User" area is the encryption table,
+        which can be programmed but not read back, so a blank check of it means nothing."""
+        return self.type == 2 and self.protocol == 0x85
+
+    @property
     def word_mode(self) -> bool:
         """14-bit (or 12-bit) PIC words, stored little-endian 2 bytes each."""
         return self.is_pic

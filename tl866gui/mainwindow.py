@@ -1000,7 +1000,10 @@ class MainWindow(QMainWindow):
         if self.dev.banks:
             return self._banked_blank()
         self._last_action = self.do_blank
-        self._start(f"Blank-checking {self.dev.base}…", [Step("Blank check", self._base_args(check_id=check_id) + ["-b"])],
+        # 87C51/87C52: the other area is the encryption table, which can't be read back
+        area = ["-c", "code"] if self.dev.has_encryption_table else []
+        self._start(f"Blank-checking {self.dev.base}…",
+                    [Step("Blank check", self._base_args(check_id=check_id) + area + ["-b"])],
                     self._blank_done)
 
     def _blank_done(self, ok, steps):
@@ -1023,6 +1026,11 @@ class MainWindow(QMainWindow):
                 items.append("Fuses: changed from factory values (normal for a used AVR)")
             elif re.search(r"lock.*default", l, re.I):
                 items.append("Lock bits: changed from factory values")
+        if ok and self.dev.has_encryption_table:
+            msg = "The chip's code memory is blank · the encryption table can't be read, so it wasn't checked"
+            self.status(msg, "ok")
+            self.log("   " + msg)
+            return
         if ok:
             self.status("The chip is blank" + (" · " + " · ".join(items) if items else ""), "ok")
             return

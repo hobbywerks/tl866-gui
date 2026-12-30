@@ -422,7 +422,7 @@ class MainWindow(QMainWindow):
         self.dev_btn.setText(d.base)
         idtxt = f" · ID 0x{d.chip_id:X}" if d.chip_id and not d.word_mode else ""
         ck = (f" · JEDEC checksum <b>{self._jed_checksum()}</b>" if d.type == 3 else
-              "" if (d.is_logic or d.is_sram) else f" · checksum <b>0x{self.buf.checksum():08X}</b>")
+              "" if (d.is_logic or (d.is_sram and not self._native_ram(d))) else f" · checksum <b>0x{self.buf.checksum():08X}</b>")
         desc = d.description
         if d.is_logic:
             lead = f"{desc} · " if desc else f"{d.type_name} · "
@@ -445,7 +445,7 @@ class MainWindow(QMainWindow):
         self.hex_data.set_data(self.buf.data, False)
         pld = d.type == 3
         self.tabs.setTabVisible(1, bool(d.data_size) and not pld)
-        self.tabs.setTabVisible(0, not d.is_logic and not pld and not d.is_sram)
+        self.tabs.setTabVisible(0, not d.is_logic and not pld and (not d.is_sram or self._native_ram(d)))
         self.tabs.setTabVisible(2, (bool(self.buf.config) or self.buf.osccal) and not pld)
         self.tabs.setTabVisible(3, pld)
         self._hex_actions()
@@ -494,9 +494,13 @@ class MainWindow(QMainWindow):
                     "logic levels. It isn't a full memory test: it checks a few cells, not all of them."
                     + (" This check is new and hasn't been confirmed on a real chip yet." if d.untested else ""))
         elif self._native_ram(d):
-            warn = (f"<br><b>RAM chip:</b> use <b>Test</b>. It runs the {model_name(self.model)}'s own full RAM "
-                    "test: data bus, every address line and every cell."
-                    + (" <b>The test overwrites everything stored in the chip.</b>" if self._keeps_data(d) else ""))
+            warn = (f"<br><b>RAM chip:</b> <b>Test</b> runs the {model_name(self.model)}'s own full RAM test: data "
+                    "bus, every address line and every cell."
+                    + (" <b>The test overwrites everything stored in the chip:</b> <b>Read</b> and save it first "
+                       "if you need it." if self._keeps_data(d) else
+                       " <b>Read</b> and <b>Program</b> work too, but a static RAM loses its contents when it's "
+                       "taken out.")
+                    + " (RAM read and write haven't been tried on a real programmer yet.)")
         elif d.is_sram and ramtest.test_for(d.base):
             warn = ("<br><b>RAM chip:</b> use <b>Test</b>. It checks every address and data line at 5 V logic "
                     "levels. (Reading and writing RAM through minipro isn't safe on the TL866A.)"
@@ -512,11 +516,12 @@ class MainWindow(QMainWindow):
         d = self.dev
         busy = self.runner.busy()
         has = d is not None and not busy
-        mem = has and not d.is_logic and not d.is_sram
+        ram = has and d.is_sram and self._native_ram(d)      # RAM read and write: newer programmers only
+        mem = has and not d.is_logic and (not d.is_sram or ram)
         self.a_read.setEnabled(mem)
         self.a_readid.setEnabled(mem and d.chip_id != 0)
         self.a_verify.setEnabled(mem)
-        self.a_blank.setEnabled(mem)
+        self.a_blank.setEnabled(mem and not ram)
         self.a_test.setEnabled(has and (d.is_logic or (d.is_sram and (self._ram_test_name(d) is not None
                                                                      or self._native_ram(d)))))
         self.a_program.setEnabled(mem)
@@ -1299,8 +1304,8 @@ class MainWindow(QMainWindow):
         saved = self.settings.value(self._skey(f"progopts/{d.name}"), {}) or {}
         saved = saved if isinstance(saved, dict) else {}
         b = lambda k, dflt: str(saved.get(k, dflt)).lower() in ("true", "1")
-        optlist = [("blank", "Blank check before programming", b("blank", d.is_uv_eprom))]
-        if not d.is_uv_eprom:
+        optlist = [] if d.is_sram else [("blank", "Blank check before programming", b("blank", d.is_uv_eprom))]
+        if not d.is_uv_eprom and not d.is_sram:
             optlist.append(("erase", "Erase before programming", b("erase", True)))
         optlist.append(("verify", "Verify after programming", b("verify", True)))
         if self._has_protect():
@@ -1629,7 +1634,7 @@ class MainWindow(QMainWindow):
                 box = QMessageBox(QMessageBox.Warning, "Test overwrites the chip",
                                   f"The {d.base} keeps its contents without power. The RAM test writes over every "
                                   "byte, so anything stored in it (settings, high scores, a clock's registers) "
-                                  "will be lost.\n\nTest it anyway?", QMessageBox.Yes | QMessageBox.Cancel, self)
+                                  "will be lost. To keep it, Read the chip and save the file first.\n\nTest it anyway?", QMessageBox.Yes | QMessageBox.Cancel, self)
                 box.setDefaultButton(QMessageBox.Cancel)
                 box.setSizeGripEnabled(True)
                 if box.exec() != QMessageBox.Yes:

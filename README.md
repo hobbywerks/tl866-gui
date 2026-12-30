@@ -228,8 +228,10 @@ GALs use the **Fuses** tab: the fuse map is shown as JEDEC text with its checksu
   programmer's own full RAM test instead: data bus, every address line and every cell. That covers
   many more chips, including NVRAMs and timekeepers such as the DS1225, DS1230, BQ4011 and
   M48T08. Those keep their contents without power, and the test overwrites every byte, so the app
-  asks first. The 1-bit and 4-bit types and the DRAM quick checks use the app's own tests on every
-  programmer.
+  asks first. **Read**, **Verify** and **Program** work on these RAMs too, so an NVRAM's contents
+  can be saved first and written back (not yet tried on a real programmer). On the TL866A/CS they
+  stay off: writing RAM through minipro tripped the overcurrent protection there. The 1-bit and
+  4-bit types and the DRAM quick checks use the app's own tests on every programmer.
 * **DRAM quick check** for the 2118, 4164, TMS4532/MSM3732, 4416, 41256, 4464/41464, 44256/514256
   and 411000/511000 (also found by makers' part numbers such as TMS4164, HM50464, KM44C256 or
   MB81C1000). minipro has no DRAM, so the app adds these entries. **Test** checks every address and

@@ -108,12 +108,16 @@ class Runner(QObject):
         self.i = 0
         self._buf = ""
         self.cancelled = False
+        self.expected_model = ""             # db.MODELS key of the chip list in use
+        self.algorithms = ""                 # minipro's algorithm file, passed to every step (T56/T76)
+        self.refused = ""                    # minipro's "Found ..." model when it isn't expected_model
 
     def busy(self) -> bool:
         return self.proc is not None
 
     def run(self, steps: list[Step], cwd: str | None = None):
         self.steps, self.i, self.cancelled, self.cwd = steps, 0, False, cwd
+        self.refused = ""
         self._next()
 
     def cancel(self, kill: bool = True):
@@ -140,7 +144,10 @@ class Runner(QObject):
         p.errorOccurred.connect(self._error)
         self._buf = ""
         self.proc = p
-        p.start(minipro_exe() or "minipro", flatpak_args(step.args))
+        args = flatpak_args(step.args)
+        if self.algorithms and "--algorithms" not in args:
+            args = ["--algorithms", self.algorithms] + args
+        p.start(minipro_exe() or "minipro", args)
 
     def _error(self, err):
         if err == QProcess.FailedToStart:
@@ -164,6 +171,16 @@ class Runner(QObject):
 
     def _line(self, line: str):
         line = line.replace("\x1b[K", "").rstrip()
+        m = re.match(r"Found (TL866\S*|T\d\d)(?=\s|$)", line)
+        if m and self.expected_model:
+            from .db import model_from_found
+            if model_from_found(m.group(1)) != self.expected_model and not self.refused:
+                # minipro prints this when it opens the programmer, before it touches the chip
+                self.refused = m.group(1)
+                self.cancelled = True
+                if self.proc is not None:
+                    self.proc.kill()
+                return
         if not line or re.match(r"(Found TL866|Device code:|Serial code:|USB speed:|Using overridden database)", line):
             return
         m = re.findall(r"(\d{1,3})%", line)
@@ -234,23 +251,35 @@ def parse_logic(out: str):
 
 
 def parse_selftest(out: str):
-    """Returns {(kind, pin): ok}, shorted[(pin, while_pin)], overcurrent dict, summary."""
+    """Returns {(kind, pin): ok}, shorted[(pin, while_pin)], overcurrent dict, summary.
+    Reads the TL866A/CS and TL866II+ wording ("VPP driver pin 3 is OK") and the T48's
+    ("VPP pin 3 state is Good", "Logic 0 pin 5 state is Good", once per logic level)."""
     res, shorted, oc = {}, [], {}
+
+    def mark(kind, pin, ok):
+        res[(kind, pin)] = ok and res.get((kind, pin), True)     # a pin fails if any level fails
+
     for line in out.splitlines():
-        m = re.match(r"(VPP|VCC|GND) driver pin (\d+) is OK", line)
+        m = re.match(r"(VPP|VCC|GND) driver pin (\d+) is (OK|Bad)", line)
         if m:
-            res[(m.group(1), int(m.group(2)))] = True
+            mark(m.group(1), int(m.group(2)), m.group(3) == "OK")
+        m = re.match(r"(VPP|VCC|GND) pin (\d+) state is (Good|Bad)", line)
+        if m:
+            mark(m.group(1), int(m.group(2)), m.group(3) == "Good")
         m = re.match(r"Overcurrent protection detected while testing (VPP|VCC|GND) pin driver (\d+)", line)
         if m:
-            res[(m.group(1), int(m.group(2)))] = False
-        m = re.match(r"Logic 0 pin (\d+) is OK", line)
+            mark(m.group(1), int(m.group(2)), False)
+        m = re.match(r"Overcurrent protection detected while testing (?:Logic level|logic \d pin) driver (\d+)", line)
         if m:
-            res[("Logic", int(m.group(1)))] = True
-        m = re.match(r"Unexpected state of pin (\d+) when testing logic pin (\d+)", line)
+            mark("Logic", int(m.group(1)), False)
+        m = re.match(r"Logic (\d) pin (\d+) (?:is (OK|Bad)|state is (Good|Bad))", line)
+        if m:
+            mark("Logic", int(m.group(2)), (m.group(3) or m.group(4)) in ("OK", "Good"))
+        m = re.match(r"Unexpected state of pin (\d+) when testing (?:logic(?: \d)?|VPP|VCC|GND) pin (\d+)", line)
         if m:
             shorted.append((int(m.group(1)), int(m.group(2))))
-        m = re.match(r"(VPP|VCC) overcurrent protection is (\w+)", line)
+        m = re.match(r"(VPP|VCC) overcurrent protection (is OK|failed)", line)
         if m:
-            oc[m.group(1)] = m.group(2).startswith("OK")
+            oc[m.group(1)] = m.group(2) == "is OK"
     summary = next((l for l in out.splitlines() if l.startswith("Hardware test")), "")
     return res, shorted, oc, summary

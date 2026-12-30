@@ -1,8 +1,10 @@
 """Device database built from minipro's own infoic.xml and logicic.xml.
 
-Only the TL866A/CS database ("INFOIC") is used. Each comma-separated name in
-an <ic> entry becomes its own Device (one per package variant). The parsed
-result is cached in ~/.cache/tl866-gui so later starts are instant.
+One database per programmer model (MODELS): the TL866A/CS use minipro's "INFOIC" list, the
+TL866II+, T48 and T56 share "INFOIC2PLUS" (filtered by the model bits in pin_map, as minipro's
+-l counts do) and the T76 has "INFOICT76". Each comma-separated name in an <ic> entry becomes its
+own Device (one per package variant). The parsed result is cached per model in
+~/.cache/tl866-gui so later starts are instant.
 """
 from __future__ import annotations
 
@@ -16,7 +18,48 @@ from dataclasses import dataclass, field
 
 CACHE_DIR = os.path.expanduser("~/.cache/tl866-gui")
 DATA_DIR = os.path.expanduser("~/.local/share/tl866-gui")
-CACHE_VERSION = 11
+CACHE_VERSION = 14
+
+# minipro's -q name -> (shown name, database in infoic.xml, model bit in pin_map or 0)
+MODELS = {
+    "tl866a": ("TL866A/CS", "INFOIC", 0),
+    "tl866ii": ("TL866II+", "INFOIC2PLUS", 0x20000000),
+    "t48": ("T48", "INFOIC2PLUS", 0x40000000),
+    "t56": ("T56", "INFOIC2PLUS", 0x10000000),
+    "t76": ("T76", "INFOICT76", 0),
+}
+# models this app has been checked on with a real programmer; the others get a one-time notice
+TESTED_MODELS = {"tl866a"}
+# the 87C51/87C52 family's protocol in each list (all with a 64-byte "User" area: the encryption table)
+ENCRYPTION_PROTOCOL = {"INFOIC": 0x85, "INFOIC2PLUS": 0x22, "INFOICT76": 0x22}
+MODEL_BITS = 0x70000000           # pin_map bits that limit an INFOIC2PLUS entry to some models
+NEEDS_ALGORITHMS = {"t56", "t76"}  # these load their FPGA bitstreams from minipro's algorithm.xml
+# Maker groups shown under another name. The T76 list has a group named after the software
+# its chips were imported from; it holds chips from many makers.
+MAKER_NAMES = {"XGPRO_T76_V1319_REFRESH": "More T76 chips (various makers)"}
+ZIF_PINS = {"t56": 48, "t76": 48}  # socket size where it isn't 40
+NO_SELFTEST = {"t56", "t76"}       # minipro has no hardware self-test (-t) for these
+NO_CALIBRATION = {"t48"}           # minipro can't read the AVR factory calibration bytes on these
+
+
+def model_name(model: str) -> str:
+    return MODELS.get(model, (model,))[0]
+
+
+def settings_key(model: str, key: str) -> str:
+    """Per-model settings (last chip, recent chips, saved voltages). The TL866A/CS keeps the keys
+    it had before other models were supported, so nothing saved earlier is lost."""
+    return key if model == "tl866a" else f"{model}/{key}"
+
+
+def model_from_found(found: str) -> str:
+    """minipro's "Found ..." model ("TL866A", "TL866CS", "TL866II+", "T48", ...) -> MODELS key."""
+    f = found.upper()
+    if f in ("TL866A", "TL866CS"):
+        return "tl866a"
+    if f.startswith("TL866II"):
+        return "tl866ii"
+    return {"T48": "t48", "T56": "t56", "T76": "t76"}.get(f, "")
 
 TYPE_NAMES = {1: "Memory", 2: "MCU", 3: "PLD/GAL", 4: "RAM/NVRAM", 5: "Logic"}
 
@@ -73,6 +116,7 @@ class Device:
     carrier: str = ""                            # ...and the chip minipro runs as for each bank
     dram: str = ""                               # DRAM added by this app: its quick-check test
     sram: str = ""                               # 1-bit or 4-bit static RAM added by this app: its test
+    encryption_table: bool = False               # 87C51/87C52 family: see has_encryption_table
 
     @property
     def type_name(self) -> str:
@@ -90,9 +134,10 @@ class Device:
 
     @property
     def has_encryption_table(self) -> bool:
-        """87C51/87C52 family (protocol 0x85): minipro's 64-byte "User" area is the encryption table,
-        which can be programmed but not read back, so a blank check of it means nothing."""
-        return self.type == 2 and self.protocol == 0x85
+        """87C51/87C52 family: minipro's 64-byte "User" area is the encryption table, which can be
+        programmed but not read back, so a blank check of it means nothing. Set when the list is
+        loaded: the protocol number differs between the models' lists (ENCRYPTION_PROTOCOL)."""
+        return self.encryption_table
 
     @property
     def word_mode(self) -> bool:
@@ -181,7 +226,8 @@ def find_share_dir() -> str | None:
 
 
 class Database:
-    def __init__(self, share_dir: str):
+    def __init__(self, share_dir: str, model: str = "tl866a"):
+        self.model = model if model in MODELS else "tl866a"
         self.share_dir = share_dir
         self.infoic = os.path.join(share_dir, "infoic.xml")
         self.logicic = os.path.join(share_dir, "logicic.xml")
@@ -201,11 +247,11 @@ class Database:
             except OSError:
                 st.append((f, 0, 0))
         from . import logicextra
-        return (CACHE_VERSION, tuple(st), logicextra.stamp())
+        return (CACHE_VERSION, self.model, tuple(st), logicextra.stamp())
 
     def _load(self):
         os.makedirs(CACHE_DIR, exist_ok=True)
-        cache = os.path.join(CACHE_DIR, "devices.pickle")
+        cache = os.path.join(CACHE_DIR, f"devices-{self.model}.pickle")
         stamp = self._stamp()
         try:
             with open(cache, "rb") as f:
@@ -237,9 +283,12 @@ class Database:
 
     def _add_banked(self):
         """27C400…27C322 (through a 27C4096-style adapter): not in minipro's TL866A/CS list, so
-        added here, after the cache, built on the 27C4096's entry."""
+        added here, after the cache, built on the 27C4096's entry. TL866A/CS only: the other
+        models' lists have their own entries for these chips."""
         from . import banked
         self.devices = [d for d in self.devices if not getattr(d, "banks", 0)]
+        if self.model != "tl866a":
+            return
         carrier = next((d for d in self.devices if d.name.upper() == banked.CARRIER.upper()), None)
         if carrier is not None:
             self.devices.extend(banked.devices(carrier))
@@ -274,14 +323,27 @@ class Database:
                         parts = [_int(x) for x in (f.text or "").split(",")] + [0, 0]
                         dest.append((f.get("name"), parts[0], parts[1]))
                 self.configs[cfg.name] = cfg
-        db = next((d for d in root.findall("database") if d.get("type") == "INFOIC"), None)
+        _, dbtype, bit = MODELS[self.model]
+        db = next((d for d in root.findall("database") if d.get("type") == dbtype), None)
         if db is None:
             return
         overrides: dict[str, Device] = {}
+        seen: set[str] = set()
         for group in db:
             maker = (group.get("name") or "?").strip()
+            maker = MAKER_NAMES.get(maker, maker)
             for ic in group.iter("ic"):
                 names = [n.strip() for n in (ic.get("name") or "").split(",") if n.strip()]
+                if bit:
+                    # minipro takes the first entry of a name whatever the model, so a name is
+                    # offered only if its first entry is for this model (or for all of them)
+                    only = _int(ic.get("pin_map")) & MODEL_BITS
+                    ok = not only or bool(only & bit)
+                    fresh = [n for n in names if n.upper() not in seen]
+                    seen.update(n.upper() for n in names)
+                    if not ok:
+                        continue
+                    names = fresh
                 pd = _int(ic.get("package_details"))
                 pins = (pd >> 24) & 0xFF
                 for n in names:
@@ -299,6 +361,8 @@ class Database:
                         pins=pins if pins != 0xFF else 0,
                         voltages=_int(ic.get("voltages")),
                         flags=_int(ic.get("flags")),
+                        encryption_table=(_int(ic.get("type")) == 2 and
+                                          _int(ic.get("protocol_id")) == ENCRYPTION_PROTOCOL.get(dbtype)),
                     )
                     if group.tag == "custom":   # a <custom> entry overrides the stock one
                         overrides[n.upper()] = d
@@ -339,8 +403,9 @@ class Database:
         return self.configs.get(dev.config)
 
     def has_osccal(self, dev: Device) -> bool:
+        """PIC OSCCAL word read through the app's "_OSC" entries: TL866A/CS list only."""
         c = self.config_for(dev)
-        return bool(c and c.osccal_save and dev.word_mode)
+        return self.model == "tl866a" and bool(c and c.osccal_save and dev.word_mode)
 
 
 # ---- search ----------------------------------------------------------------

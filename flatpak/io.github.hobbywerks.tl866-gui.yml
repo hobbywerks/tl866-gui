@@ -28,11 +28,13 @@ modules:
       - install -Dm644 infoic.xml /app/share/minipro/infoic.xml
       - install -Dm644 logicic.xml /app/share/minipro/logicic.xml
       - install -Dm644 man/minipro.1 /app/share/man/man1/minipro.1
-      - install -Dm644 -t /app/share/tl866gui/udev udev/60-minipro.rules udev/61-minipro-plugdev.rules udev/61-minipro-uaccess.rules
+      - install -Dm644 -t /app/share/tl866gui/udev udev/60-minipro.rules
     sources:
       - type: git
         url: https://gitlab.com/DavidGriffith/minipro.git
-        tag: 0.7.4
+        # master after 0.7.4 (unreleased; still reports 0.7.4): T76, newer T48 firmware, T56 fix,
+        # per-chip voltage lists in -d. Pinned so every build gets the same minipro.
+        commit: 3e2f4911fa86f72a57ae0ace777342e75da5e7cc
         disable-shallow-clone: true
 
   # Qt for Python (only the core modules the app uses).

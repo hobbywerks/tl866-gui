@@ -10,7 +10,7 @@ import subprocess
 import tempfile
 
 from PySide6.QtCore import QSettings, Qt, QTimer
-from PySide6.QtGui import QAction, QColor, QKeySequence, QPalette
+from PySide6.QtGui import QAction, QActionGroup, QColor, QKeySequence, QPalette
 from PySide6.QtWidgets import (QApplication, QCheckBox, QDialog, QDialogButtonBox, QFileDialog,
                                QFormLayout, QFrame, QGridLayout, QGroupBox, QHBoxLayout, QInputDialog,
                                QLabel, QLineEdit, QMainWindow, QMessageBox, QPlainTextEdit, QProgressBar,
@@ -19,7 +19,8 @@ from PySide6.QtWidgets import (QApplication, QCheckBox, QDialog, QDialogButtonBo
 
 from . import __version__
 from .buffer import Buffer
-from .db import DATA_DIR, Database, Device
+from .db import (DATA_DIR, MODELS, NEEDS_ALGORITHMS, NO_CALIBRATION, NO_SELFTEST, TESTED_MODELS, ZIF_PINS, Database, Device, model_from_found, model_name,
+                 settings_key)
 from .hexview import HexView
 from .panels import (LogicResultDialog, SelfTestDialog, SocketView, decode_config, decode_osccal)
 from .picker import ChipPicker
@@ -27,7 +28,8 @@ from .icons import make_icon
 from . import formats
 from .fileparts import FILE_FILTER, WordFileOptions, PartDialog, save_part
 from .fileload import MODE as LOAD_MODES, FileLoadOptions, extract as extract_bytes
-from .usbsetup import UsbSetupDialog, usb_state, vendor_app_running
+from .usbsetup import FAMILY, USB_NAMES, UsbSetupDialog, usb_programmers, usb_state, vendor_app_running
+from . import algorithms
 from . import ramtest, dramtest
 from . import banked
 from .bankui import ask
@@ -45,6 +47,7 @@ class MainWindow(QMainWindow):
     def __init__(self, database: Database):
         super().__init__()
         self.db = database
+        self.model = database.model     # db.MODELS key: whose chip list is in use
         self.settings = QSettings()
         self.dev: Device | None = None
         self.buf = Buffer()
@@ -62,8 +65,7 @@ class MainWindow(QMainWindow):
         self._last_action = lambda **_k: None
         self.programmer = ""
         self.chip_maybe_in_socket = False
-        osc_cfgs = {c.name for c in self.db.configs.values() if c.osccal_save}
-        self.osc_xml = osccal_infoic(self.db.infoic, osc_cfgs)
+        self.osc_xml = self._osc_xml()
         self._update_title()
         self._build_ui()
         self._build_actions()
@@ -79,7 +81,7 @@ class MainWindow(QMainWindow):
         st = self.settings.value("main/state")
         if st is not None:
             self.restoreState(st)
-        last = self.settings.value("last_device", "")
+        last = self.settings.value(self._skey("last_device"), "")
         d = self.db.get(last) if last else None
         self.set_device(d, ask_remove=False, announce=False)
         for p in getattr(self.db, "logic_problems", []):
@@ -181,6 +183,7 @@ class MainWindow(QMainWindow):
         sl.addWidget(self.osc_label)
         self.osc_cfg_label = None
         self.socket = SocketView()
+        self.socket.set_zif(ZIF_PINS.get(self.model, 40))
         sl.addWidget(self.socket, 1)
         side_scroll = QScrollArea()
         side_scroll.setWidgetResizable(True)
@@ -316,6 +319,20 @@ class MainWindow(QMainWindow):
             hv.set_wide(self.a_wide.isChecked())
         m = mb.addMenu("&Tools")
         m.addAction(self.a_checkprog)
+        mm = m.addMenu("Programmer &model")
+        mm.setToolTipsVisible(True)
+        grp = QActionGroup(self)
+        self.a_models = {}
+        for key in MODELS:
+            a = QAction(model_name(key), self, checkable=True)
+            a.setToolTip("Whose chip list to use while no programmer is plugged in "
+                         "(a programmer that's plugged in is detected by itself)")
+            a.setChecked(key == self.model)
+            a.triggered.connect(lambda _c=False, k=key: self._model_chosen(k))
+            grp.addAction(a)
+            mm.addAction(a)
+            self.a_models[key] = a
+        m.addAction(act("&Algorithm file (T56, T76)…", self.choose_algorithm_file))
         m.addAction(self.a_usbsetup)
         m.addAction(self.a_selftest)
         m.addAction(self.a_osclog)
@@ -376,12 +393,12 @@ class MainWindow(QMainWindow):
         cfg = self.db.config_for(d) if d else None
         self.buf = Buffer(d, cfg, osccal=bool(d and self.db.has_osccal(d)))
         if d:
-            self.settings.setValue("last_device", d.name)
-            rec = self.settings.value("recent_devices", []) or []
+            self.settings.setValue(self._skey("last_device"), d.name)
+            rec = self.settings.value(self._skey("recent_devices"), []) or []
             if isinstance(rec, str):
                 rec = [rec]
             rec = [d.name] + [n for n in rec if n != d.name]
-            self.settings.setValue("recent_devices", rec[:10])
+            self.settings.setValue(self._skey("recent_devices"), rec[:10])
         self._refresh_all()
         self.status("Ready")
         self.progress.setValue(0)
@@ -616,7 +633,165 @@ class MainWindow(QMainWindow):
             args.append("-i" if self.icsp_vcc.isChecked() else "-I")
         return args
 
+    def _skey(self, key: str) -> str:
+        return settings_key(self.model, key)
+
+    def _osc_xml(self):
+        if self.model != "tl866a":            # the "_OSC" PIC entries exist for the TL866A/CS list only
+            return None
+        osc_cfgs = {c.name for c in self.db.configs.values() if c.osccal_save}
+        return osccal_infoic(self.db.infoic, osc_cfgs)
+
+    def _hardware_not_ready(self) -> bool:
+        """Checked just before anything that uses the programmer, since it can be swapped at any time.
+        True (and says why) if nothing should be sent: two programmers plugged in, a different model
+        from the chip list in use, or a T56/T76 without minipro's algorithm file. If /sys can't be
+        read, the runner stops minipro as soon as it reports a model other than the expected one."""
+        progs = usb_programmers()
+        msg = ""
+        if progs and len(progs) > 1:
+            names = " and ".join("a " + USB_NAMES.get(p, p) for p in progs)
+            msg = (f"Two programmers are plugged in ({names}). Unplug one, so nothing goes to the wrong one. "
+                   "Nothing was sent to the chip.")
+        elif progs and self.model not in FAMILY.get(progs[0], {self.model}):
+            before = self.model
+            self.check_programmer()                     # learns the model and loads its chip list
+            if self.model != before:
+                msg = (f"The programmer is now a {model_name(self.model)}, so its chip list is loaded. "
+                       "Nothing was sent to the chip: check the selected device, then try again.")
+            else:
+                msg = (f"The programmer plugged in is a {USB_NAMES.get(progs[0], progs[0])}, but the "
+                       f"{model_name(self.model)} chip list is in use, so nothing was sent to the chip. "
+                       "Use Tools › Check programmer, or choose the model under Tools › Programmer model.")
+        if msg:
+            self.status(msg, "bad")
+            self.log("   " + msg)
+            return True
+        if self.model in NEEDS_ALGORITHMS and not self._algorithm_file():
+            self._ask_algorithm_file()
+            return True
+        return False
+
+    def _algorithm_file(self) -> str:
+        return algorithms.find(self.model, self.settings.value("algorithm_file", "") or "", self.db.share_dir)
+
+    def _ask_algorithm_file(self):
+        name = model_name(self.model)
+        box = QMessageBox(self)
+        box.setWindowTitle("Algorithm file needed")
+        box.setIcon(QMessageBox.Information)
+        box.setTextFormat(Qt.RichText)
+        box.setText(f"The {name} loads its programming logic from the computer for every chip, from "
+                    "minipro's <i>algorithm.xml</i> file. That file can't be shipped with this app.")
+        box.setInformativeText(
+            f'<a href="{algorithms.MINIPRO_HOWTO_URL}">minipro\'s instructions</a> explain how to make it '
+            f"(<code>make algorithm</code> in minipro's source folder). Then choose the "
+            f"<i>algorithm.xml</i> it made. Nothing was sent to the chip.")
+        choose = box.addButton("Choose the file…", QMessageBox.AcceptRole)
+        box.addButton(QMessageBox.Cancel)
+        for lab in box.findChildren(QLabel):
+            lab.setOpenExternalLinks(True)
+        box.setSizeGripEnabled(True)
+        box.exec()
+        if box.clickedButton() is choose:
+            self.choose_algorithm_file()
+        else:
+            self.status(f"The {name} needs minipro's algorithm file: see Tools › Algorithm file", "bad")
+
+    def choose_algorithm_file(self):
+        start = self.settings.value("algorithm_file", "") or os.path.expanduser("~")
+        path, _ = QFileDialog.getOpenFileName(self, "Choose minipro's algorithm file", start,
+                                              "minipro algorithm file (algorithm.xml *.xml);;All files (*)")
+        if not path:
+            return
+        found = [m for m in sorted(NEEDS_ALGORITHMS) if algorithms.has_section(path, m)]
+        if not found:
+            QMessageBox.information(self, "Algorithm file",
+                                    f"{os.path.basename(path)} isn't minipro's algorithm file: it has no "
+                                    "T56 or T76 section.")
+            return
+        self.settings.setValue("algorithm_file", path)
+        names = " and ".join(model_name(m) for m in found)
+        self.status(f"Algorithm file chosen ({names}): {path}", "ok")
+        self.log(f"── Algorithm file: {path} ({names})")
+
+    def switch_model(self, model: str):
+        """Use another programmer model's chip list (when one is detected, or chosen by hand)."""
+        if model == self.model or model not in MODELS:
+            return
+        QApplication.setOverrideCursor(Qt.WaitCursor)
+        try:
+            db = Database(self.db.share_dir, model)
+        finally:
+            QApplication.restoreOverrideCursor()
+        old = self.dev
+        self.db, self.model = db, model
+        self.settings.setValue("model", model)
+        self.osc_xml = self._osc_xml()
+        for k, a in getattr(self, "a_models", {}).items():
+            a.setChecked(k == model)
+        self.socket.set_zif(ZIF_PINS.get(model, 40))
+        self.a_selftest.setToolTip("" if model not in NO_SELFTEST else
+                                   f"minipro has no hardware self-test for the {model_name(model)}")
+        n = sum(1 for d in db.devices if d.type != 5)
+        self.log(f"── Programmer model: {model_name(model)} (its chip list: {n} devices)")
+        if not old:
+            return
+        new = db.get(old.name)
+        same = (new is not None and (new.type, new.code_size, new.data_size, new.config) ==
+                (old.type, old.code_size, old.data_size, old.config) and db.has_osccal(new) == self.buf.osccal)
+        if same:                                       # keep what's in the buffer
+            self.dev = self.buf.dev = new
+            self.settings.setValue(self._skey("last_device"), new.name)
+            self._refresh_all()
+        elif new is not None:
+            self.set_device(new, ask_remove=False, announce=False)
+            self.log(f"   {old.name} is different in the {model_name(model)} list: the buffer was cleared")
+        else:
+            self.set_device(None, ask_remove=False, announce=False)
+            msg = f"The {old.name} isn't in the {model_name(model)}'s chip list: select the device again."
+            self.log("   " + msg)
+            self.status(msg, "bad")
+
+    def _maybe_notice(self, model: str):
+        if model not in TESTED_MODELS and not self.settings.value(f"notice_shown/{model}", False, type=bool):
+            self.settings.setValue(f"notice_shown/{model}", True)
+            QTimer.singleShot(0, lambda: self._untested_notice(model))
+
+    def _untested_notice(self, model: str):
+        """Shown once per model, the first time a programmer of that model is detected."""
+        name = model_name(model)
+        box = QMessageBox(self)
+        box.setWindowTitle(f"First time with a {name}")
+        box.setIcon(QMessageBox.Information)
+        box.setTextFormat(Qt.RichText)
+        box.setText(f"This app hasn't been tried on a {name} yet. It has been checked on the TL866A, "
+                    f"and it uses minipro and the {name}'s own chip list, but nobody has reported on "
+                    f"reading, writing or testing with a {name}.")
+        box.setInformativeText(
+            "Check the result of your first jobs (verify after writing), and please report how it went, "
+            f'good or bad, on the <a href="{PROJECT_URL}/issues">Issues page</a>. '
+            "This notice won't be shown again.")
+        box.addButton(QMessageBox.Ok)
+        for lab in box.findChildren(QLabel):
+            lab.setOpenExternalLinks(True)
+        box.exec()
+
+    def _model_chosen(self, model: str):
+        """Tools › Programmer model: used when no programmer is plugged in (a detected one wins)."""
+        if self.runner.busy():
+            self.a_models[self.model].setChecked(True)
+            return
+        self.switch_model(model)
+        if not self.programmer:
+            self.sb_prog.setText(f"No programmer found · {model_name(self.model)} chip list · minipro "
+                                 f"{getattr(self, 'minipro_version', '?')}")
+
     def _start(self, title: str, steps: list[Step], on_done, write: bool = False):
+        if self._hardware_not_ready():
+            self._job = self._prog_scale = None        # a bank job stops here
+            return
+        self._prepare_runner()
         self.writing = write
         self._last_was_write = write
         self.status(title, "busy")
@@ -629,6 +804,10 @@ class MainWindow(QMainWindow):
         self.log(f"── {title}")
         self.runner.run(steps, cwd=self.tmp)
         self._enable()
+
+    def _prepare_runner(self):
+        self.runner.expected_model = self.model
+        self.runner.algorithms = self._algorithm_file() if self.model in NEEDS_ALGORITHMS else ""
 
     def _step_started(self, i, step):
         import time
@@ -698,6 +877,21 @@ class MainWindow(QMainWindow):
         was_writing, self.writing = getattr(self, "writing", False), False
         self._enable()
         job = self._job
+        if self.runner.refused:                       # minipro found another model than the chip list's
+            self._job = self._prog_scale = None
+            found = self.runner.refused
+            new = model_from_found(found)
+            if new:
+                self.switch_model(new)
+                self._maybe_notice(new)
+                msg = (f"minipro found a {found}, so nothing was sent to the chip. Its chip list is loaded now: "
+                       "check the selected device, then try again.")
+            else:
+                msg = (f"minipro found a {found}, which this app doesn't support, so nothing was sent to the chip.")
+            self.status(msg, "bad")
+            self.log("   " + msg)
+            QTimer.singleShot(300, self.check_programmer)
+            return
         if not ok and not self.runner.cancelled and self._hardware_problem(steps, was_writing):
             if job is not None:                       # a bank job stops here
                 self._job = self._prog_scale = None
@@ -819,7 +1013,7 @@ class MainWindow(QMainWindow):
         steps = [Step("Read all areas", self._base_args(osc=osc, check_id=check_id) + ["-r", "read1" + ext])]
         if self.opt_twice.isChecked():
             steps.append(Step("Second read for comparison", self._base_args(osc=osc, check_id=check_id) + ["-r", "read2" + ext]))
-        if self.dev.config.lower().startswith("avr"):
+        if self.dev.config.lower().startswith("avr") and self.model not in NO_CALIBRATION:
             steps.append(Step("Read factory RC calibration", self._base_args(check_id=check_id) +
                               ["-c", "calibration", "-r", "readcal.bin"], allow_fail=True))
         self._start(f"Reading {self.dev.base}…", steps, self._read_done)
@@ -1097,7 +1291,7 @@ class MainWindow(QMainWindow):
             notes.append("OSCCAL and the BG bits are read and saved first, kept in the config word, "
                          "and checked again afterwards. If they changed, you'll be offered a restore.")
         warns = lockout_warnings(d, self.buf.config) if has_cfg else []
-        saved = self.settings.value(f"progopts/{d.name}", {}) or {}
+        saved = self.settings.value(self._skey(f"progopts/{d.name}"), {}) or {}
         saved = saved if isinstance(saved, dict) else {}
         b = lambda k, dflt: str(saved.get(k, dflt)).lower() in ("true", "1")
         optlist = [("blank", "Blank check before programming", b("blank", d.is_uv_eprom))]
@@ -1120,7 +1314,7 @@ class MainWindow(QMainWindow):
         if not dlg.exec():
             return
         self._prog_opts = opts_w.get()
-        self.settings.setValue(f"progopts/{d.name}", {k: v for k, v in self._prog_opts.items()
+        self.settings.setValue(self._skey(f"progopts/{d.name}"), {k: v for k, v in self._prog_opts.items()
                                                       if isinstance(v, bool) or k.startswith("chosen_")})
         sel = dlg.selected()
         self._prog_sel = sel
@@ -1180,25 +1374,37 @@ class MainWindow(QMainWindow):
         return bool(re.match(r"^(AT28C|X28C|28C|CAT28C|M28C|W25|MX25|SST25|AT25DF|AT26|EN25|GD25|S25FL|M25P|N25Q|SST26)", b))
 
     def _eprom_defaults(self) -> dict:
-        """VPP/VDD/VCC/pulse from minipro's chip list (minipro -d)."""
+        """VPP/VDD/VCC/pulse from minipro's chip list (minipro -d) for the model in use, plus the
+        voltages it allows ("vpp_choices" etc.) when minipro lists them."""
         cache = getattr(self, "_volt_cache", {})
         self._volt_cache = cache
         name = self.dev.carrier or self.dev.name       # a 27C322 etc. runs as the 27C4096
-        if name in cache:
-            return cache[name]
+        if (self.model, name) in cache:
+            return cache[(self.model, name)]
         out = ""
         try:
-            out = subprocess.run([minipro_exe() or "minipro"] + flatpak_args(["-d", name]),
+            # -q: this model's list, without asking which one when no programmer is plugged in
+            out = subprocess.run([minipro_exe() or "minipro"] + flatpak_args(["-q", self.model, "-d", name]),
                                  stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=10).stdout
         except Exception:
             pass
         v = {}
         for key, pat in (("vpp", r"VPP programming voltage:\s*([\d.]+)"), ("vdd", r"VDD write voltage:\s*([\d.]+)"),
-                         ("vcc", r"VCC verify voltage:\s*([\d.]+)"), ("pulse", r"Pulse delay:\s*(\d+)")):
+                         ("vcc", r"VCC verify voltage:\s*([\d.]+)"), ("pulse", r"(?:Pulse delay|Default write pulse):\s*(\d+)")):
             m = re.search(pat, out)
             if m:
                 v[key] = m.group(1)
-        cache[name] = v
+        # newer minipro also lists the voltages this model allows for the chip; the list wraps over
+        # several lines and ends at a blank line. Older minipro doesn't, and ProgramOptions keeps its own.
+        for key, label in (("vpp", "VPP voltages"), ("vdd", "VDD write voltages"), ("vcc", "VCC verify voltages")):
+            m = re.search(r"Available %s \[V\]:(.*?)(?:\n\s*\n|\n-{4}|$)" % label, out, re.S)
+            if m:
+                vals = [x.strip() for x in m.group(1).replace("\n", " ").split(",")]
+                vals = [x for x in vals if re.fullmatch(r"\d+(?:\.\d+)?", x)]
+                if vals:
+                    v[key + "_choices"] = vals
+        if v:                                          # an empty answer is retried next time
+            cache[(self.model, name)] = v
         return v
 
     def _program_steps(self, sel: set[str]):
@@ -1492,7 +1698,10 @@ class MainWindow(QMainWindow):
 
     # ---------------------------------------------------------------- self-test
     def do_selftest(self):
-        if self.runner.busy():
+        if self.runner.busy() or self._hardware_not_ready():
+            return
+        if self.model in NO_SELFTEST:
+            self.status(f"minipro has no hardware self-test for the {model_name(self.model)}.", "bad")
             return
         r = QMessageBox.question(self, "Hardware self-test",
                                  "The socket must be EMPTY with the lever up.\n\nIs the socket empty?",
@@ -1503,6 +1712,7 @@ class MainWindow(QMainWindow):
         self.status("Self-test running…", "busy")
         self.log("── Hardware self-test")
         self.on_done = self._selftest_done
+        self._prepare_runner()
         self.runner.run([Step("Self-test", ["-t"], allow_fail=True)], cwd=self.tmp)
         self._enable()
 
@@ -1535,7 +1745,19 @@ class MainWindow(QMainWindow):
         m = re.search(r"Found (\S+) (\S+)", out)
         v = re.search(r"minipro version (\S+)", out)
         self.minipro_version = v.group(1) if v else "?"
-        if m:
+        c = re.search(r"Git commit:\s*([0-9a-f]{7})", out)
+        if c and v:                          # master still says the last release, so name the commit too
+            self.minipro_version += f" ({c.group(1)})"
+        found = model_from_found(m.group(1)) if m else ""
+        if m and not found:
+            self.programmer = ""
+            self.sb_prog.setText(f"{m.group(1)}: not supported · minipro {self.minipro_version}")
+            hint = f"minipro found a {m.group(1)}, which this app doesn't support."
+            self.log(hint)
+            self.status(hint, "bad")
+        elif m:
+            self.switch_model(found)
+            self._maybe_notice(found)
             self.programmer = f"{m.group(1)} firmware {m.group(2)}"
             self.sb_prog.setText(f"{self.programmer} · minipro {self.minipro_version}")
             if report:
@@ -1560,8 +1782,9 @@ class MainWindow(QMainWindow):
                 self.log(hint)
                 self.status(hint, "bad")
                 return
-            self.sb_prog.setText(f"No programmer found · minipro {self.minipro_version}")
-            hint = ("No programmer answered. Plug in the TL866, or unplug it, wait 5 seconds and plug it back in "
+            self.sb_prog.setText(f"No programmer found · {model_name(self.model)} chip list · "
+                                 f"minipro {self.minipro_version}")
+            hint = ("No programmer answered. Plug in the programmer, or unplug it, wait 5 seconds and plug it back in "
                     "(and close any other programming software). Then use Tools › Check programmer.")
             self.log(hint)
             if report:
@@ -2289,7 +2512,7 @@ class MainWindow(QMainWindow):
         one = self._one_bank()
         used = banked.used_banks(self.buf.code)
         img = self._img_len if self._img_len and self._img_len < size else 0
-        saved = self.settings.value(f"progopts/{d.name}", {}) or {}
+        saved = self.settings.value(self._skey(f"progopts/{d.name}"), {}) or {}
         saved = saved if isinstance(saved, dict) else {}
         b = lambda k, dflt: str(saved.get(k, dflt)).lower() in ("true", "1")
         optlist = [("blank", "Blank check each bank before writing it", b("blank", True)),
@@ -2334,7 +2557,7 @@ class MainWindow(QMainWindow):
         keep = {k: v for k, v in o.items() if isinstance(v, bool) or k.startswith("chosen_")}
         if rb_once is not None:
             keep["copies"] = copies
-        self.settings.setValue(f"progopts/{d.name}", keep)
+        self.settings.setValue(self._skey(f"progopts/{d.name}"), keep)
         if copies:
             n_copies = banked.fill_copies(self.buf.code, img)
             self._refresh_all()
@@ -2673,11 +2896,32 @@ class MainWindow(QMainWindow):
         if not QDesktopServices.openUrl(QUrl(url)):
             QMessageBox.information(self, APP, f"Couldn't open a web browser. The address is:\n\n{url}")
 
+    def _chip_counts(self):
+        """Devices (not logic ICs) in each model's chip list, as the picker offers them. Loads each list
+        once (from its cache after the first time) and keeps the counts for this session."""
+        if getattr(self, "_counts", None) is None or self._counts[0] != self.db.infoic:
+            counts = {}
+            QApplication.setOverrideCursor(Qt.WaitCursor)
+            try:
+                for m in MODELS:
+                    db = self.db if m == self.model else Database(self.db.share_dir, m)
+                    counts[m] = sum(1 for d in db.devices if not d.is_logic)
+            except Exception as e:                      # a list that won't load: show the others
+                self.log(f"Couldn't count a chip list: {e}")
+            finally:
+                QApplication.restoreOverrideCursor()
+            self._counts = (self.db.infoic, counts)
+        return self._counts[1]
+
     def about(self):
         from PySide6.QtCore import QUrl
         from PySide6.QtGui import QDesktopServices
-        n_dev = sum(1 for d in self.db.devices if not d.is_logic)
         n_logic = sum(1 for d in self.db.devices if d.is_logic)
+        counts = self._chip_counts()
+        per_model = "".join(
+            f"<tr><td>{'<b>' if m == self.model else ''}{model_name(m)}{'</b>' if m == self.model else ''}"
+            f"&nbsp;&nbsp;</td><td align='right'>{'<b>' if m == self.model else ''}"
+            f"{counts[m]:,}{'</b>' if m == self.model else ''}</td></tr>" for m in MODELS if m in counts)
         logic = os.path.join(os.path.dirname(self.db.infoic), "logicic.xml")
 
         def link(path):
@@ -2687,13 +2931,14 @@ class MainWindow(QMainWindow):
         box.setTextFormat(Qt.RichText)
         box.setText(
             f"<h3>{APP} {__version__}</h3>"
-            "A Linux front end for the TL866 programmer, built on the open-source "
+            "A Linux front end for the TL866A/CS, TL866II+, T48, T56 and T76 programmers, built on the open-source "
             f'<a href="https://gitlab.com/DavidGriffith/minipro">minipro</a> '
             f"{getattr(self, 'minipro_version', '?')}.<br>"
             f"Programmer: {self.programmer or 'not connected'}<br><br>"
             f'Project page: <a href="{PROJECT_URL}">{PROJECT_URL.split("//")[1]}</a><br>'
             f'Questions, problems and chip suggestions: <a href="{PROJECT_URL}/issues">Issues page</a><br><br>'
-            f"Chip list: {link(self.db.infoic)} ({n_dev:,} devices)<br>"
+            f"Chip list: {link(self.db.infoic)}, with a section for each programmer. Devices for each "
+            f"(the one in use in bold):<table style='margin-left:12px'>{per_model}</table>"
             + (f"Logic ICs: {link(logic)} ({n_logic:,} logic ICs)<br>" if os.path.exists(logic) else "")
             + f'<br>GPL-3.0-or-later. Updates are released as Flatpak bundles on the '
               f'<a href="{PROJECT_URL}/releases">Releases page</a>.'

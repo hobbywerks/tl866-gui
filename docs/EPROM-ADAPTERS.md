@@ -1,5 +1,8 @@
 # 16-bit EPROM adapters (27C400 to 27C322)
 
+*This works with the TL866A and TL866CS only for now.* The T48, T56 and T76 chip lists have their
+own entries for the 27C400 and 27C800.
+
 The 27C400, 27C800, 27C160 and 27C322 are 16-bit UV EPROMs that aren't in minipro's TL866A/CS
 chip list. TL866 Programmer handles them through any of the common 48-pin "27C4096-style"
 adapters (the mafe72 27C160 adapter, the retro-spektro adapter, Digicool's and others). There's

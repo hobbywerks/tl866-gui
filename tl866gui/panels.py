@@ -12,18 +12,25 @@ BAD = QColor(210, 60, 50)
 
 # ---- socket drawing ---------------------------------------------------------
 class SocketView(QWidget):
-    """40-pin ZIF socket, lever at the top, chip placed at the lever end."""
+    """ZIF socket (40 pins, or 48 on the T56/T76), lever at the top, chip placed at the lever end."""
 
     def __init__(self, parent=None):
         super().__init__(parent)
         self.chip_pins = 0
+        self.zif = 40                       # socket size
         self.bad_pins: set[int] = set()     # socket pin numbers to highlight
         self.label = ""
         self.setMinimumSize(110, 150)
         self.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Expanding)
 
+    def set_zif(self, pins: int):
+        if pins != self.zif:
+            self.zif = pins
+            self.chip_pins = self.chip_pins if self.chip_pins <= pins else 0
+            self.update()
+
     def set_chip(self, pins: int, label: str = ""):
-        self.chip_pins = pins if pins and pins <= 40 and pins % 2 == 0 else 0
+        self.chip_pins = pins if pins and pins <= self.zif and pins % 2 == 0 else 0
         self.label = label
         self.bad_pins = set()
         self.update()
@@ -31,7 +38,7 @@ class SocketView(QWidget):
     def socket_pin(self, chip_pin: int) -> int:
         """Chip pin -> ZIF pin, chip at the lever end with pin 1 at ZIF pin 1."""
         half = self.chip_pins // 2
-        return chip_pin if chip_pin <= half else 40 - (self.chip_pins - chip_pin)
+        return chip_pin if chip_pin <= half else self.zif - (self.chip_pins - chip_pin)
 
     def paintEvent(self, _e):
         p = QPainter(self)
@@ -40,12 +47,13 @@ class SocketView(QWidget):
         text = pal.color(QPalette.WindowText)
         w, h = self.width(), self.height()
         top = 28
-        # as big as the panel allows: limited by height (20 rows, room below for a 2-line
+        rows = self.zif // 2
+        # as big as the panel allows: limited by height (20 or 24 rows, room below for a 2-line
         # caption) and by width (9 pitches across), up to 20 px per row
-        pitch = max(4.0, min(20.0, (h - top - 44) / 20, (w - 20) / 9))
+        pitch = max(4.0, min(20.0, (h - top - 44) / rows, (w - 20) / 9))
         sw = pitch * 9
         x0 = (w - sw) / 2
-        body = QRectF(x0, top, sw, pitch * 20 + 8)
+        body = QRectF(x0, top, sw, pitch * rows + 8)
         p.setPen(QPen(text, 1.2))
         p.setBrush(QBrush(pal.color(QPalette.Base)))
         p.drawRoundedRect(body, 4, 4)
@@ -105,9 +113,9 @@ class SocketView(QWidget):
                 room = across
             p.drawText(QRectF(-room[0] / 2, -room[1] / 2, room[0], room[1]), Qt.AlignCenter, name)
             p.restore()
-        for i in range(20):
+        for i in range(rows):
             for side in (0, 1):
-                zif = i + 1 if side == 0 else 40 - i
+                zif = i + 1 if side == 0 else self.zif - i
                 cx, cy = colx[side], top + 4 + pitch * i + pitch / 2
                 used = self.chip_pins and (i < half)
                 col = BAD if zif in self.bad_pins else (QColor(200, 170, 60) if used else text)

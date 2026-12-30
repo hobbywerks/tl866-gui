@@ -122,7 +122,8 @@ class _Model(QAbstractTableModel):
 class _XmlIndex:
     """Finds one chip's entry in the XML files without parsing all 10 MB."""
 
-    def __init__(self, infoic: str, logicic: str):
+    def __init__(self, infoic: str, logicic: str, dbtype: str = "INFOIC"):
+        self.dbtype = dbtype           # the section of infoic.xml for the model in use
         from . import logicextra
         self.files = {"infoic": infoic, "logicic": logicic,
                       "app": logicextra.BUILTIN}
@@ -134,8 +135,8 @@ class _XmlIndex:
             return
         path = self.files[key]
         txt = open(path, encoding="utf-8", errors="replace").read() if path and os.path.exists(path) else ""
-        if key == "infoic":   # only the TL866A section (database type="INFOIC")
-            m = re.search(r'<database\s+type="INFOIC"\s*>', txt)
+        if key == "infoic":   # only the section for the model in use (e.g. database type="INFOIC")
+            m = re.search(r'<database\s+type="%s"\s*>' % self.dbtype, txt)
             if m:
                 end = txt.find("</database", m.end())
                 lo, hi = m.start(), (end if end > 0 else len(txt))
@@ -179,7 +180,8 @@ class ChipListDialog(QDialog):
         self.select_cb = select_cb
         self.db = db
         logic = os.path.join(os.path.dirname(db.infoic), "logicic.xml")
-        self.xml = _XmlIndex(db.infoic, logic)
+        from .db import MODELS
+        self.xml = _XmlIndex(db.infoic, logic, MODELS[db.model][1])
         lay = QVBoxLayout(self)
 
         top = QHBoxLayout()

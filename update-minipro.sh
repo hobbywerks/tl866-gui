@@ -15,8 +15,17 @@ REPO=https://gitlab.com/DavidGriffith/minipro.git
 say() { printf '\n== %s\n' "$*"; }
 die() { printf '\nSTOPPED: %s\n' "$*" >&2; exit 1; }
 
-CUR=$(sed -n 's/^ *tag: *//p' "$MANIFEST" | head -1)
-[ -n "$CUR" ] || die "couldn't find the minipro tag in $MANIFEST"
+# minipro is pinned either to a release tag or to a commit (with a "master after X.Y.Z" comment)
+CUR_TAG=$(sed -n 's/^ *tag: *//p' "$MANIFEST" | head -1)
+CUR_COMMIT=$(sed -n 's/^ *commit: *//p' "$MANIFEST" | head -1)
+BASE=$(sed -n 's/.*master after \([0-9][0-9.]*\).*/\1/p' "$MANIFEST" | head -1)
+if [ -n "$CUR_TAG" ]; then
+  CUR="$CUR_TAG"
+elif [ -n "$CUR_COMMIT" ]; then
+  CUR="commit ${CUR_COMMIT:0:7} (after $BASE)"
+else
+  die "couldn't find the minipro tag or commit in $MANIFEST"
+fi
 
 if [ $# -ge 1 ]; then
   NEW="$1"
@@ -33,6 +42,11 @@ if [ "$NEW" = "$CUR" ]; then
   echo "Nothing to do."
   exit 0
 fi
+if [ -z "$CUR_TAG" ] && [ -n "$BASE" ] && \
+   [ "$(printf '%s\n%s\n' "${NEW#v}" "$BASE" | sort -V | tail -1)" = "$BASE" ]; then
+  echo "The pinned commit is newer than release $NEW, so nothing to do."
+  exit 0
+fi
 
 OLDVER=$(sed -n 's/^__version__ = "\(.*\)"/\1/p' "$INIT")
 NEWVER=$(echo "$OLDVER" | awk -F. -v OFS=. '{ $NF = $NF + 1; print }')
@@ -40,7 +54,12 @@ read -r -p "Update to minipro $NEW and make app version $NEWVER? [Y/n] " a
 case "${a:-y}" in [Yy]*) ;; *) echo "Nothing changed."; exit 0 ;; esac
 
 say "Updating the pin and the version"
-sed -i "s/^\( *tag: *\)$CUR\$/\1$NEW/" "$MANIFEST"
+if [ -n "$CUR_TAG" ]; then
+  sed -i "s/^\( *tag: *\)$CUR_TAG\$/\1$NEW/" "$MANIFEST"
+else    # replace the commit pin and its comment with the release tag
+  sed -i -e "/^ *# master after /d" -e "/^ *# per-chip voltage lists in -d/d" \
+         -e "s/^\( *\)commit: *$CUR_COMMIT\$/\1tag: $NEW/" "$MANIFEST"
+fi
 sed -i "s/^__version__ = \".*\"/__version__ = \"$NEWVER\"/" "$INIT"
 grep -n "tag:" "$MANIFEST" | head -1
 cat "$INIT"

@@ -1,6 +1,6 @@
 # Extra chip tests
 
-TL866 Programmer adds tests for chips that minipro's own lists don't have. They run like minipro's logic tests, at 5 V logic levels, and never use the programming voltage.
+TL866 Programmer adds tests for chips that minipro's own lists don't have. They run like minipro's logic tests, at 5 V logic levels, and never use the programming voltage. Every pass below was on a TL866A. They run on the TL866II+, T48, T56 and T76 too, but haven't been tried on those yet.
 
 | Group | Chips | Passed on a real chip |
 |---|---|---|

@@ -2,6 +2,23 @@
 
 Not shown in the app's Help and not included in the Flatpak.
 
+## Other programmers (version 2.0)
+
+Worked out from minipro's source (commit 3e2f491, after 0.7.4) and its `infoic.xml`, without any of
+these programmers to hand.
+
+| Topic | Finding |
+|---|---|
+| Chip lists | TL866A/CS: `INFOIC`. TL866II+, T48, T56: one shared `INFOIC2PLUS`. T76: `INFOICT76`. The app loads one list at a time (`db.MODELS`) and caches each separately. |
+| Which INFOIC2PLUS entries a model gets | `pin_map` bits 0x20000000 = TL866II+, 0x40000000 = T48, 0x10000000 = T56; the bits set name the models an entry is for, none = all. They combine: 0x50000000 (T48 and T56, 10,855 names) holds 1.8 V and TSOP48 parts. minipro's own counts only recognize single bits, so they count those for the TL866II+ too. minipro doesn't filter by model when it looks up a name: it takes the first entry. The app offers a name only if its first entry is for the model. |
+| Telling models apart | USB IDs: 04d8:e11c TL866A/CS, a466:0a53 TL866II+/T48/T56 (shared), a466:1a86 T76. The exact model is in minipro's "Found …" line. The app checks USB before each job and stops minipro if "Found" names another model. |
+| `-q` | Only matters for chip-info lookups (`-d`, `-l`): with nothing plugged in, minipro otherwise asks which list to use. Jobs take the model from the hardware. |
+| Voltages | `minipro -d` (master) lists "Available VPP/VDD/VCC … voltages [V]", wrapped over lines and ending at a blank line. TL866A/CS VPP 10–21 V (8 steps); TL866II+ 9–18 V; T48/T56/T76 9–25 V, VDD/VCC 1.2–6.5 V. Defaults differ: M2716 21 V on the TL866A/CS, 18 V on the others. |
+| T56 and T76 | Load FPGA bitstreams from `algorithm.xml`, made by minipro's `make algorithm` (not shippable); passed with `--algorithms`. 48-pin socket. No hardware self-test (`-t`). |
+| T48 | Self-test wording "VPP pin 3 state is Good", logic levels 0 and 1. No AVR calibration read. TSOP48/SOP44/SOP56 adapter unlock not done; minipro prints "T48 support is not yet complete!". |
+| 87C51/87C52 family | Protocol 0x85 in `INFOIC`, 0x22 in the other lists; all have the 64-byte unreadable encryption table as "User". |
+| Logic tests | All five models run them and accept `--logicic`. The TL866II+/T48 firmware sets power and ground itself and runs every vector twice (pull-up, then pull-down). |
+
 ## Findings from testing minipro 0.7.4 on a TL866A (firmware 03.2.86)
 
 | Question | Answer |

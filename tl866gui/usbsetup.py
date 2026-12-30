@@ -10,6 +10,9 @@ from PySide6.QtWidgets import (QApplication, QDialog, QDialogButtonBox, QHBoxLay
                                QPushButton, QVBoxLayout, QWidget)
 
 IDS = {("04d8", "e11c"): "TL866A/CS", ("a466", "0a53"): "TL866II+/T48/T56", ("a466", "1a86"): "T76"}
+# which minipro models (db.MODELS keys) can be behind each USB ID
+FAMILY = {"TL866A/CS": {"tl866a"}, "TL866II+/T48/T56": {"tl866ii", "t48", "t56"}, "T76": {"t76"}}
+USB_NAMES = {"TL866A/CS": "TL866A/CS", "TL866II+/T48/T56": "TL866II+, T48 or T56", "T76": "T76"}   # in messages
 
 RULES_COMMANDS = """sudo tee /etc/udev/rules.d/61-minipro-uaccess.rules > /dev/null <<'EOF'
 SUBSYSTEM=="usb", ATTRS{idVendor}=="04d8", ATTRS{idProduct}=="e11c", TAG+="uaccess"
@@ -19,11 +22,12 @@ EOF
 sudo udevadm control --reload-rules && sudo udevadm trigger --subsystem-match=usb"""
 
 
-def usb_state() -> tuple[str, str]:
-    """('ok'|'no_access'|'absent'|'unknown', model). Reads /sys, which works inside the Flatpak too."""
+def _usb_programmers() -> list[tuple[str, str]] | None:
+    """(sysfs path, model) for every programmer minipro knows on USB, or None if /sys can't be read."""
     devs = glob.glob("/sys/bus/usb/devices/*")
     if not devs:
-        return "unknown", ""
+        return None
+    found = []
     for d in devs:
         try:
             vid = open(os.path.join(d, "idVendor")).read().strip()
@@ -31,8 +35,24 @@ def usb_state() -> tuple[str, str]:
         except OSError:
             continue
         model = IDS.get((vid, pid))
-        if not model:
-            continue
+        if model:
+            found.append((d, model))
+    return found
+
+
+def usb_programmers() -> list[str] | None:
+    """The USB-ID names (IDS values) of every programmer plugged in, or None if /sys can't be read."""
+    progs = _usb_programmers()
+    return None if progs is None else [m for _, m in progs]
+
+
+def usb_state() -> tuple[str, str]:
+    """('ok'|'no_access'|'absent'|'unknown', model) for the first programmer plugged in.
+    Reads /sys, which works inside the Flatpak too."""
+    progs = _usb_programmers()
+    if progs is None:
+        return "unknown", ""
+    for d, model in progs:
         try:
             bus = int(open(os.path.join(d, "busnum")).read())
             dev = int(open(os.path.join(d, "devnum")).read())
@@ -157,7 +177,7 @@ class UsbSetupDialog(QDialog):
         if (st, model) == self.shown_state:
             return
         self.shown_state = (st, model)
-        who = f"the {model}" if model else "the programmer"
+        who = f"the {USB_NAMES.get(model, model)}" if model else "the programmer"
         rule = "A small USB rule fixes that. It is added once per computer and needs your password."
         if st == "ok":
             self.text.setText(f"<p><b>{who[0].upper() + who[1:]} is connected and this app can open it.</b> "

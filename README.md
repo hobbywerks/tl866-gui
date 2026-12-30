@@ -1,11 +1,12 @@
 # TL866 Programmer (tl866-gui)
 
-A Linux program for the TL866A and TL866CS chip programmers, built on the open-source
-[minipro](https://gitlab.com/DavidGriffith/minipro) command-line tool. It reads, programs,
-verifies and tests EPROMs, EEPROMs, flash, microcontrollers, GALs, logic ICs, static RAM and
-some DRAMs.
-It also programs the 27C400, 27C800, 27C160 and 27C322 16-bit EPROMs through a 27C4096-style
-adapter.
+A Linux program for the TL866A/CS, TL866II+, T48, T56 and T76 chip programmers, built on the
+open-source [minipro](https://gitlab.com/DavidGriffith/minipro) command-line tool. It was
+developed on a TL866A; the other models are new in version 2.0 (see [Programmers](#programmers)).
+It reads, programs, verifies and tests EPROMs, EEPROMs, flash, microcontrollers, GALs, logic ICs,
+static RAM and some DRAMs.
+With a TL866A/CS it also programs the 27C400, 27C800, 27C160 and 27C322 16-bit EPROMs through a
+27C4096-style adapter.
 
 GPL-3.0-or-later. It never connects to the internet and never updates itself. The chip list
 is minipro's own (`infoic.xml` and `logicic.xml`), plus the adapter EPROMs, extra logic tests and
@@ -41,6 +42,34 @@ Works on any x86_64 or aarch64 Linux with Flatpak (Bazzite, Mint, Fedora, Ubuntu
 Raspberry Pi OS, …). The 32-bit Raspberry Pi OS isn't supported. Everything it needs,
 including minipro, is inside the Flatpak. Remove it with `flatpak uninstall io.github.hobbywerks.tl866-gui`.
 
+## Programmers
+
+| Programmer | Status | Notes |
+|---|---|---|
+| TL866A, TL866CS | Tested | |
+| TL866II+ | Not yet tried on a real programmer | Hardware self-test has no logic-pin check |
+| T48 | Not yet tried on a real programmer | minipro's T48 support isn't complete yet: no AVR calibration read, and chips in TSOP48, SOP44 and SOP56 adapters may not work |
+| T56 | Not yet tried on a real programmer | 48-pin socket; needs minipro's algorithm file (below); no hardware self-test |
+| T76 | Not yet tried on a real programmer | 48-pin socket; needs minipro's algorithm file (below); no hardware self-test |
+
+The app finds out which programmer is plugged in when it starts and again before every job, and
+uses that model's own chip list (the T48's is much longer than the TL866A/CS's). With nothing
+plugged in, *Tools › Programmer model* chooses which list to browse. The last chip, recent chips
+and saved voltages are kept for each model. If two programmers are plugged in, the app sends
+nothing until one is unplugged. The voltages offered when programming are the ones minipro
+allows for that chip on that model, with minipro's default selected.
+
+The first time the app finds a model other than the TL866A/CS, it says it hasn't been tried on
+that model yet. Please report how it goes, good or bad, on the
+[Issues page](https://github.com/hobbywerks/tl866-gui/issues).
+
+**T56 and T76: the algorithm file.** These two load their programming logic from the computer for
+every chip, from minipro's `algorithm.xml` file, which can't be shipped with this app.
+[minipro's instructions](https://gitlab.com/DavidGriffith/minipro#download-and-install-bitstream-algorithms-for-the-t56)
+explain how to make it (`make algorithm` in minipro's source folder). Then choose the file with
+*Tools › Algorithm file*. Until then the app runs nothing on a T56 or T76 and offers to choose
+the file.
+
 ## Getting started
 
 1. **Select the chip first** (Ctrl+D or the *Search and select device* button), *then* put it in
@@ -55,7 +84,7 @@ The picker has the search box and chip *Type* on the left, the manufacturers in 
 that manufacturer's chips on the right, with the manufacturer's logo and full name above.
 Typing filters at once. Exact and prefix matches come first, then "Similar" ones, so 74LS151,
 SN74151 and 74HC151 all find the 74151. *★ Recently used* at the top of the manufacturer list
-holds your last chips. Parts the TL866 can't handle (CPUs, UARTs, three-supply DRAM such as the
+holds your last chips. Parts these programmers can't handle (CPUs, UARTs, three-supply DRAM such as the
 4116, analog chips) get a plain message saying so.
 
 Each chip has a short description, shown in the picker and next to the chip name in the main
@@ -107,8 +136,8 @@ already blank you can type in its value. Every value read is logged (see *Files 
 
 ## 16-bit EPROMs through an adapter (27C400 to 27C322)
 
-The 27C400, 27C800, 27C160 and 27C322 aren't in minipro's TL866A/CS chip list, but the app lists
-them (under *EPROM adapter* in the picker) and handles them through a common 48-pin
+*TL866A/CS only for now.* The 27C400, 27C800, 27C160 and 27C322 aren't in minipro's TL866A/CS
+chip list, but the app lists them (under *EPROM adapter* in the picker) and handles them through a common 48-pin
 27C4096-style adapter. Read, Verify, Blank check and Program each run over every 512 KB bank of
 the chip as one job, and the app asks you to set the adapter's bank before each one. You open
 and save the whole ROM image as one file, and the app does the banking: there's no need to split
@@ -169,7 +198,8 @@ GALs use the **Fuses** tab: the fuse map is shown as JEDEC text with its checksu
   CD4013BE, HEF4094BP, MC14013B and 74HC4051 all find the right test. 54-series parts (e.g.
   54LS175, SN54LS175J) are the military-temperature versions of the 74-series parts, with the
   same function and DIP pinout, so they use the 74-series test (74175).
-* **Logic tests always run at 5 V.** The TL866A/CS can't test logic chips at a lower supply.
+* **Logic tests always run at 5 V,** on every programmer. The TL866A/CS can't test logic chips at
+  a lower supply.
   74LS, 74F, 74HC, 74HCT, 74AHC, 74AHCT, 74ACT and CMOS 4000 parts are fine. Parts rated for
   3.6 V or less (74LVC, 74LVT, 74LVX, 74ALVC, 74ALVT, 74AVC, 74AUC and 74AUP) get no test: the
   app says why and asks you to keep them out of the socket. Most 74LV parts (74LV-A, and NXP's
@@ -208,13 +238,17 @@ GALs use the **Fuses** tab: the fuse map is shown as JEDEC text with its checksu
   fault, so please report it, and a PASS on a known-good chip too. *Help ›*
   [*Extra chip tests*](docs/EXTRA-LOGIC-TESTS.md) shows which have passed.
 * **Tools › Hardware self-test** checks the programmer's own pin drivers with the socket empty and
-  shows all 40 pins. Dirt in the socket shows up as shorted pins.
+  shows every socket pin. Dirt in the socket shows up as shorted pins. minipro has no self-test
+  for the T56 and T76.
+* **On the other programmers,** the extra logic tests, RAM tests and DRAM quick checks run too, but
+  they've only been checked on a TL866A.
 
 ## Troubleshooting
 
 * **"No programmer found":** unplug the programmer, wait 5 seconds and plug it back in, then use
   *Tools › Check programmer*. Make sure no other programming software is running, because only
   one program can use the programmer at a time.
+* **T56 or T76: "Algorithm file needed":** see [Programmers](#programmers).
 * **"Found but not allowed":** the USB rule is missing. *Tools › USB access setup* installs it
   (it asks for your password) or shows the commands to run yourself.
 * **Overcurrent:** the programmer cut the power. Check that the chip is the right way round, at
@@ -238,15 +272,15 @@ In `~/.local/share/tl866-gui/`:
 bash run.sh                             # start the app (needs minipro installed)
 bash install-launcher.sh                # optional: add "TL866 Programmer" to the menu
 bash flatpak/build-flatpak.sh           # build the Flatpak bundle yourself
-bash update-minipro.sh                  # move the Flatpak to the newest minipro release
+bash update-minipro.sh                  # move the Flatpak to a newer minipro release
 ```
 
 ## Licenses
 
 * This app: GPL-3.0-or-later (see `LICENSE`).
-* The Flatpak includes **minipro 0.7.4** (GPL-3.0-or-later), built unmodified from
-  <https://gitlab.com/DavidGriffith/minipro> tag `0.7.4`, with its `infoic.xml` and
-  `logicic.xml` chip lists. Its source is at that address and in `flatpak/io.github.hobbywerks.tl866-gui.yml`.
+* The Flatpak includes **minipro** (GPL-3.0-or-later), built unmodified from
+  <https://gitlab.com/DavidGriffith/minipro> commit `3e2f491` (after release 0.7.4; it still
+  reports itself as 0.7.4), with its `infoic.xml` and `logicic.xml` chip lists. Its source is at that address and in `flatpak/io.github.hobbywerks.tl866-gui.yml`.
 * PySide6 and Qt are LGPL-3.0. The KDE runtime comes from Flathub.
 * The manufacturer logos in `logos/` are not covered by the GPL (see *Trademarks*).
 

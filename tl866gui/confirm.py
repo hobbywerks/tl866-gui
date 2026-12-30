@@ -4,7 +4,8 @@ from __future__ import annotations
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFormLayout, QGroupBox,
                                QLabel, QSpinBox, QVBoxLayout)
 
-VPP_CHOICES = ["10", "12.5", "13.5", "14", "15.5", "16", "17", "18", "21"]
+# minipro's TL866A/CS tables, used when minipro doesn't list the model's own (older minipro)
+VPP_CHOICES = ["10", "12.5", "13.5", "14", "16", "17", "18", "21"]
 V_CHOICES = ["3.3", "4", "4.5", "5", "5.5", "6.5"]
 
 
@@ -13,7 +14,8 @@ class ProgramOptions(QGroupBox):
 
     def __init__(self, opts: list[tuple[str, str, bool]], volts: dict | None = None, parent=None,
                  start: dict | None = None):
-        """volts: minipro's own values for the chip. start: values to preselect instead
+        """volts: minipro's own values for the chip, and the voltages the programmer allows for it
+        ("vpp_choices" etc.) when minipro lists them. start: values to preselect instead
         (the app's default or what was used last time for this chip)."""
         super().__init__("Options", parent)
         lay = QVBoxLayout(self)
@@ -32,13 +34,16 @@ class ProgramOptions(QGroupBox):
                                         ("vcc", "VCC verify voltage", V_CHOICES)):
                 if key not in volts:          # only settings this chip actually has
                     continue
+                choices = list(volts.get(key + "_choices") or choices)
+                dflt = volts.get(key)
+                if dflt not in choices:       # never leave a voltage selected that nobody chose
+                    choices.append(dflt)
+                    choices.sort(key=float)
                 cb = QComboBox()
                 cb.addItems([c + " V" for c in choices])
-                dflt = volts.get(key)
-                if dflt in choices:
-                    cb.setCurrentIndex(choices.index(dflt))
-                    cb.setItemText(choices.index(dflt), dflt + " V (minipro default)")
-                pick = (start or {}).get(key)
+                cb.setCurrentIndex(choices.index(dflt))
+                cb.setItemText(choices.index(dflt), dflt + " V (minipro default)")
+                pick = (start or {}).get(key)     # a value no longer offered (e.g. an old 15.5 V) is ignored
                 if pick in choices:
                     cb.setCurrentIndex(choices.index(pick))
                 f.addRow(label, cb)

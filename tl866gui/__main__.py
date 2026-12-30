@@ -30,7 +30,8 @@ def main():
         QMessageBox.critical(None, "tl866-gui", "minipro's chip list (infoic.xml) wasn't found.\n\n"
                              "Install minipro first (bash ~/tl866-gui/install.sh).")
         return 1
-    db = Database(share)
+    from PySide6.QtCore import QSettings
+    db = Database(share, QSettings().value("model", "tl866a"))   # the model used last time
     from .mainwindow import MainWindow
     w = MainWindow(db)
     single.listen(w)

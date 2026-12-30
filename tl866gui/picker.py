@@ -212,7 +212,7 @@ class ChipPicker(QDialog):
         return TYPES[max(0, self.type_group.checkedId())][1]
 
     def recent(self):
-        names = self.settings.value("recent_devices", []) or []
+        names = self.settings.value(dbmod.settings_key(self.db.model, "recent_devices"), []) or []
         if isinstance(names, str):
             names = [names]
         return [d for d in (self.db.get(n) for n in names) if d]

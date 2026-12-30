@@ -31,7 +31,7 @@ body:
     attributes:
       label: Programmer and firmware
       description: The status bar shows them, at the bottom right.
-      placeholder: "TL866A firmware 03.2.86"
+      placeholder: "TL866A firmware 03.2.86, T48 firmware 01.1.39, …"
     validations:
       required: true
   - type: input

@@ -224,6 +224,12 @@ GALs use the **Fuses** tab: the fuse map is shown as JEDEC text with its checksu
   (2114, 2147, 2148, 2167, 2168) draw a lot of current, which can pull the programmer's 5 V supply
   down, so a good one may fail. The added types are listed under *Help ›*
   [*Extra chip tests*](docs/EXTRA-LOGIC-TESTS.md#1-bit-and-4-bit-static-rams).
+* **On the TL866II+, T48, T56 and T76,** **Test** on a RAM from minipro's chip list runs the
+  programmer's own full RAM test instead: data bus, every address line and every cell. That covers
+  many more chips, including NVRAMs and timekeepers such as the DS1225, DS1230, BQ4011 and
+  M48T08. Those keep their contents without power, and the test overwrites every byte, so the app
+  asks first. The 1-bit and 4-bit types and the DRAM quick checks use the app's own tests on every
+  programmer.
 * **DRAM quick check** for the 2118, 4164, TMS4532/MSM3732, 4416, 41256, 4464/41464, 44256/514256
   and 411000/511000 (also found by makers' part numbers such as TMS4164, HM50464, KM44C256 or
   MB81C1000). minipro has no DRAM, so the app adds these entries. **Test** checks every address and
@@ -240,8 +246,8 @@ GALs use the **Fuses** tab: the fuse map is shown as JEDEC text with its checksu
 * **Tools › Hardware self-test** checks the programmer's own pin drivers with the socket empty and
   shows every socket pin. Dirt in the socket shows up as shorted pins. minipro has no self-test
   for the T56 and T76.
-* **On the other programmers,** the extra logic tests, RAM tests and DRAM quick checks run too, but
-  they've only been checked on a TL866A.
+* **On the other programmers,** the extra logic tests, the app's own RAM tests and the DRAM quick
+  checks run too, but they've only been checked on a TL866A.
 
 ## Troubleshooting
 

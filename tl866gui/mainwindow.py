@@ -493,13 +493,17 @@ class MainWindow(QMainWindow):
             warn = ("<br><b>DRAM:</b> use <b>Test</b> for a quick check of its address and data lines at 5 V "
                     "logic levels. It isn't a full memory test: it checks a few cells, not all of them."
                     + (" This check is new and hasn't been confirmed on a real chip yet." if d.untested else ""))
+        elif self._native_ram(d):
+            warn = (f"<br><b>RAM chip:</b> use <b>Test</b>. It runs the {model_name(self.model)}'s own full RAM "
+                    "test: data bus, every address line and every cell."
+                    + (" <b>The test overwrites everything stored in the chip.</b>" if self._keeps_data(d) else ""))
         elif d.is_sram and ramtest.test_for(d.base):
             warn = ("<br><b>RAM chip:</b> use <b>Test</b>. It checks every address and data line at 5 V logic "
                     "levels. (Reading and writing RAM through minipro isn't safe on the TL866A.)"
                     + (" This test is new and hasn't been confirmed on a real chip yet." if d.untested else ""))
         elif d.is_sram:
-            warn = ("<br><b>Battery-backed or unusual RAM:</b> there's no test for this part here (the test would "
-                    "overwrite an NVRAM's contents), so this app can't test it.")
+            warn = ("<br><b>Battery-backed or unusual RAM:</b> there's no test for this part on the "
+                    f"{model_name(self.model)}, so this app can't test it.")
         elif d.is_uv_eprom:
             warn = "<br>UV EPROM: it can't be erased electrically."
         self.banner.setText(f"Selected <b>{d.name}</b> ({d.package or '?'}). {where}, then close the lever.{warn}{extra}")
@@ -513,7 +517,8 @@ class MainWindow(QMainWindow):
         self.a_readid.setEnabled(mem and d.chip_id != 0)
         self.a_verify.setEnabled(mem)
         self.a_blank.setEnabled(mem)
-        self.a_test.setEnabled(has and (d.is_logic or (d.is_sram and self._ram_test_name(d) is not None)))
+        self.a_test.setEnabled(has and (d.is_logic or (d.is_sram and (self._ram_test_name(d) is not None
+                                                                     or self._native_ram(d)))))
         self.a_program.setEnabled(mem)
         self.a_erase.setEnabled(mem and not d.is_uv_eprom and d.type in (1, 2, 3))
         self.a_selftest.setEnabled(not busy)
@@ -1619,6 +1624,20 @@ class MainWindow(QMainWindow):
         if not d:
             return
         self._last_action = lambda check_id=None: self.do_logic_test()
+        if self._native_ram(d):
+            if self._keeps_data(d):
+                box = QMessageBox(QMessageBox.Warning, "Test overwrites the chip",
+                                  f"The {d.base} keeps its contents without power. The RAM test writes over every "
+                                  "byte, so anything stored in it (settings, high scores, a clock's registers) "
+                                  "will be lost.\n\nTest it anyway?", QMessageBox.Yes | QMessageBox.Cancel, self)
+                box.setDefaultButton(QMessageBox.Cancel)
+                box.setSizeGripEnabled(True)
+                if box.exec() != QMessageBox.Yes:
+                    return
+            self._ram_test = None
+            self._start(f"Testing {d.base} (the {model_name(self.model)}'s RAM test)…",
+                        [Step("RAM test", ["-p", d.name, "-T"], allow_fail=True)], self._native_ram_done)
+            return
         if d.is_sram:
             name = self._ram_test_name(d)
             if not name:
@@ -1647,6 +1666,67 @@ class MainWindow(QMainWindow):
         if d.untested:
             self.log(f"Note: the {d.base} test is new and hasn't been checked on a real chip yet.")
         self._start(f"Testing {d.base}…", [Step("Logic test", args, allow_fail=True)], self._logic_done)
+
+    def _native_ram(self, d) -> bool:
+        """The TL866II+, T48, T56 and T76 firmware has a full RAM test, which minipro runs with -T for the
+        RAM chips in its own list. The TL866A/CS has none, and the RAMs this app adds aren't in that list."""
+        return (d is not None and self.model != "tl866a" and d.type == 4 and d.is_sram
+                and not d.dram and not d.sram)
+
+    @staticmethod
+    def _keeps_data(d) -> bool:
+        """NVRAM, timekeeper and FRAM parts keep data without power: a RAM test destroys it. Plain static
+        RAMs are listed by part number; anything else is treated as keeping data."""
+        b = d.base.upper()
+        return not (ramtest.test_for(b) or re.match(r"(?:[A-Z]{1,3})?(6116|6164|6264|61256|62256|61512|62512|"
+                                                     r"628128|628256|628512|W24\d)", b))
+
+    def _native_ram_done(self, ok, steps):
+        out = steps[0].output
+        d = self.dev
+        m = re.search(r"Testing RAM of [^:\n]*:\s*(.*)", out)
+        result = (m.group(1).strip() if m else "").rstrip(".")
+        passed = ok and result.startswith("All tests passed")
+        bad = set()
+        if passed:
+            self.status(f"{d.base}: PASS: data bus, address lines and every cell work", "ok")
+        elif not result:
+            self.status("The RAM test didn't run: see the log", "bad")
+        else:
+            a = re.search(r"(Open|Short) circuit detected at A(\d+)", result)
+            where = ""
+            if a:
+                k = int(a.group(2))
+                pin = self._ram_addr_pin(d, k)
+                if pin:
+                    bad = {pin}
+                    where = f" (chip pin {pin})"
+                what = ("looks stuck or not connected" if a.group(1) == "Open"
+                        else "looks shorted to another address line")
+                msg = f"A{k}{where} {what}"
+            elif result.startswith("Data bus error"):
+                msg = "a data line doesn't work (stuck, shorted or not connected)"
+            elif result.startswith("Cell test failed"):
+                msg = result.replace("Cell test failed at", "a memory cell failed at address")
+            elif result.startswith("Increment test failed"):
+                msg = result.replace("Increment test failed at", "the address-increment test failed at")
+            else:
+                msg = result
+            self.status(f"{d.base}: FAIL: {msg}", "bad")
+            self.log("   " + msg)
+        self.socket.bad_pins = {self.socket.socket_pin(p) for p in bad}
+        self.socket.update()
+
+    @staticmethod
+    def _ram_addr_pin(d, k):
+        """Chip pin of address line A<k>, for byte-wide RAMs with the standard (JEDEC) pinout."""
+        name = ramtest.test_for(d.base)
+        c = ramtest.CHIPS.get(name) if name in ramtest.CHIPS and name not in ramtest.NARROW else None
+        if c is None and d.code_size:
+            n = (d.code_size - 1).bit_length()
+            c = next((c for t, c in ramtest.CHIPS.items() if t not in ramtest.NARROW
+                      and c["pins"] == d.pins and len(c["addr"]) == n), None)
+        return c["addr"][k] if c and k < len(c["addr"]) else None
 
     @staticmethod
     def _ram_test_name(d):
